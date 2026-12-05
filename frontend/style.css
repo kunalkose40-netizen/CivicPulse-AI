@@ -179,7 +179,35 @@ body {
 
 @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 
-/* Officer Mode & Voice Button */
+/* Language Toggle, Export & Officer Mode Buttons */
+.nav-action-btn {
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  color: var(--cyan);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.nav-action-btn:hover {
+  background: var(--cyan);
+  color: #060b19;
+}
+
+.export-btn {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.4);
+  color: #34d399;
+}
+
+.export-btn:hover {
+  background: var(--green);
+  color: #060b19;
+}
+
 .officer-btn {
   padding: 7px 14px;
   border-radius: 999px;

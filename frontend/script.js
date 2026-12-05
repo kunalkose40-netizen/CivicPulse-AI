@@ -1,6 +1,4 @@
-  const API_URL = (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost')
-  ? 'http://localhost:5000/api/issues'
-  : 'https://civicpulse-ai-ftk0.onrender.com/api/issues';
+ const API_URL = 'https://civicpulse-ai-ftk0.onrender.com/api/issues';
 
 // All 55 Districts of Madhya Pradesh with Coordinates (for Live MP Map)
 const MP_DISTRICTS = {
@@ -34,9 +32,11 @@ const districtSelect = document.getElementById('district');
 const serverStatusPill = document.getElementById('serverStatusPill');
 const serverStatusText = document.getElementById('serverStatusText');
 const officerModeBtn = document.getElementById('officerModeBtn');
+const exportControls = document.getElementById('exportControls');
 
 let issues = [];
 let isOfficerMode = false;
+let currentLang = 'en';
 const OFFICER_PIN = '1234';
 let mpMap, markersLayer, categoryChart, districtChart;
 
@@ -172,7 +172,7 @@ async function fetchIssues() {
     console.error('Error fetching issues:', error);
     serverStatusPill.classList.add('offline');
     serverStatusText.textContent = 'Backend Offline';
-    issuesList.innerHTML = `<p class="empty-msg">Backend server se connect nahi ho pa raha. Terminal mein <code>node server.js</code> start karein.</p>`;
+    issuesList.innerHTML = `<p class="empty-msg">Backend server se connect nahi ho pa raha. Thodi der mein refresh karein.</p>`;
   }
 }
 
@@ -281,20 +281,22 @@ window.deleteIssue = async function (id) {
   }
 };
 
-// Officer Login Mode (PIN: 1234)
+// Officer Login Mode (PIN: 1234) + Export Controls Toggle
 if (officerModeBtn) {
   officerModeBtn.addEventListener('click', () => {
     if (isOfficerMode) {
       isOfficerMode = false;
-      officerModeBtn.textContent = '🔒 Officer Login';
+      officerModeBtn.textContent = currentLang === 'hi' ? '🔒 अधिकारी लॉगिन' : '🔒 Officer Login';
       officerModeBtn.classList.remove('active');
+      if (exportControls) exportControls.style.display = 'none';
       renderIssues();
     } else {
       const pin = prompt('MP Nagar Nigam / PWD Officer PIN enter karein (Demo PIN: 1234):');
       if (pin === OFFICER_PIN) {
         isOfficerMode = true;
-        officerModeBtn.textContent = '🛡️ Officer Mode (Logout)';
+        officerModeBtn.textContent = currentLang === 'hi' ? '🛡️ अधिकारी मोड (लॉगआउट)' : '🛡️ Officer Mode (Logout)';
         officerModeBtn.classList.add('active');
+        if (exportControls) exportControls.style.display = 'flex';
         renderIssues();
       } else if (pin !== null) {
         alert('Galat PIN! Sirf authorized officers status update kar sakte hain.');
@@ -419,7 +421,7 @@ issueForm.addEventListener('submit', function (e) {
       uploadPlaceholder.style.display = 'flex';
       fetchIssues();
     } catch (error) {
-      alert('Complaint submit nahi hui. Check karein ki node server.js chal raha hai.');
+      alert('Complaint submit nahi hui. Thodi der baad dobara try karein.');
     }
   };
 
@@ -465,6 +467,203 @@ document.getElementById('trackBtn').addEventListener('click', () => {
     </div>
   `;
 });
+
+// ==========================================
+// 1. HINDI / ENGLISH UI TOGGLE (अ / A)
+// ==========================================
+const translations = {
+  en: {
+    tagline: 'Madhya Pradesh Civic Command Center',
+    navHome: 'Home',
+    navReport: 'Report & Queue',
+    navMap: 'MP Live Map',
+    navAnalytics: 'Analytics',
+    navTrack: 'Track Status',
+    heroBadge: 'All 55 Districts of Madhya Pradesh Covered',
+    heroTitle: 'AI-Powered Civic Issue Detection & <span>Faster Resolution</span>',
+    heroDesc: 'Bhopal se Indore, Gwalior se Jabalpur tak — road potholes, garbage, water supply ya streetlight issues report karein. Hamara AI automatically severity score aur department assign karta hai.',
+    heroBtn1: 'Report an Issue Now',
+    heroBtn2: 'Explore MP Live Map',
+    step1Title: 'Snap & Pin Location',
+    step1Desc: 'Photo upload karein aur All-MP district select karein ya GPS auto-detect use karein.',
+    step2Title: 'AI Priority Triage',
+    step2Desc: 'System issue ko analyze karke High/Medium/Low priority aur exact MP department tag karta hai.',
+    step3Title: 'Live Tracking & Action',
+    step3Desc: 'Har complaint ko unique Tracking ID milti hai aur live map par resolution track hota hai.',
+    statTotal: 'Total MP Issues',
+    statHigh: 'High Priority',
+    statPending: 'Pending Action',
+    statResolved: 'Resolved',
+    formHeading: 'Report a Civic Issue',
+    lblTitle: 'Issue Title',
+    lblDistrict: 'District (Madhya Pradesh)',
+    lblLocation: 'Area / Ward / Landmark',
+    lblDesc: 'Description',
+    lblPhoto: 'Upload Photo (Optional)',
+    submitBtn: 'Submit Issue to Command Center',
+    queueHeading: 'Live Issue Priority Queue',
+    mapHeading: 'Madhya Pradesh Live Issue Map',
+    mapSub: 'Har reported issue apne MP district par color-coded pin ke saath live dikhta hai (Red = High, Amber = Medium, Green = Low).',
+    chartCatHeading: 'Issues by Category',
+    chartDistHeading: 'Top Active MP Districts',
+    trackHeading: 'Track Your Complaint Status',
+    trackSub: 'Apna Issue ID (jaise 101 ya CP-MP-101) ya Title enter karein live resolution timeline dekhne ke liye.',
+    trackBtn: 'Track Status',
+    footerTag: 'Smart Civic Issue Detection & Resolution Platform — Madhya Pradesh',
+    gpsBtn: '📍 Use My Current GPS Location',
+    officerLogin: '🔒 Officer Login',
+    officerLogout: '🛡️ Officer Mode (Logout)'
+  },
+  hi: {
+    tagline: 'मध्य प्रदेश स्मार्ट सिविक कमांड सेंटर',
+    navHome: 'होम',
+    navReport: 'शिकायत दर्ज करें',
+    navMap: 'एमपी लाइव मैप',
+    navAnalytics: 'आंकड़े',
+    navTrack: 'स्थिति जांचें',
+    heroBadge: 'मध्य प्रदेश के सभी 55 जिले शामिल',
+    heroTitle: 'AI-आधारित नागरिक समस्या पहचान एवं <span>त्वरित समाधान</span>',
+    heroDesc: 'भोपाल से इंदौर, ग्वालियर से जबलपुर तक — सड़क के गड्ढे, कचरा, पानी या स्ट्रीटलाइट की शिकायत दर्ज करें। हमारा AI स्वतः प्राथमिकता और विभाग तय करता है।',
+    heroBtn1: 'अभी शिकायत दर्ज करें',
+    heroBtn2: 'एमपी लाइव मैप देखें',
+    step1Title: 'फोटो और लोकेशन चुनें',
+    step1Desc: 'फोटो अपलोड करें और अपना जिला चुनें या GPS लोकेशन का उपयोग करें।',
+    step2Title: 'AI प्राथमिकता निर्धारण',
+    step2Desc: 'सिस्टम समस्या का विश्लेषण कर High/Medium/Low प्राथमिकता और सही विभाग तय करता है।',
+    step3Title: 'लाइव ट्रैकिंग और कार्रवाई',
+    step3Desc: 'हर शिकायत को एक यूनिक ट्रैकिंग ID मिलती है और लाइव मैप पर समाधान ट्रैक होता है।',
+    statTotal: 'कुल एमपी शिकायतें',
+    statHigh: 'उच्च प्राथमिकता',
+    statPending: 'लंबित कार्रवाई',
+    statResolved: 'समाधान हो चुका',
+    formHeading: 'नागरिक समस्या दर्ज करें',
+    lblTitle: 'समस्या का शीर्षक',
+    lblDistrict: 'जिला (मध्य प्रदेश)',
+    lblLocation: 'क्षेत्र / वार्ड / लैंडमार्क',
+    lblDesc: 'विवरण',
+    lblPhoto: 'फोटो अपलोड करें (वैकल्पिक)',
+    submitBtn: 'कमांड सेंटर को शिकायत भेजें',
+    queueHeading: 'लाइव शिकायत प्राथमिकता सूची',
+    mapHeading: 'मध्य प्रदेश लाइव समस्या मैप',
+    mapSub: 'हर दर्ज शिकायत अपने जिले पर रंगीन पिन के साथ दिखती है (लाल = उच्च, पीला = मध्यम, हरा = सामान्य)।',
+    chartCatHeading: 'श्रेणी के अनुसार शिकायतें',
+    chartDistHeading: 'शीर्ष सक्रिय एमपी जिले',
+    trackHeading: 'अपनी शिकायत की स्थिति जांचें',
+    trackSub: 'लाइव टाइमलाइन देखने के लिए अपनी शिकायत ID (जैसे CP-MP-101) या शीर्षक दर्ज करें।',
+    trackBtn: 'स्थिति देखें',
+    footerTag: 'स्मार्ट नागरिक समस्या पहचान एवं समाधान प्लेटफॉर्म — मध्य प्रदेश',
+    gpsBtn: '📍 मेरी वर्तमान GPS लोकेशन लें',
+    officerLogin: '🔒 अधिकारी लॉगिन',
+    officerLogout: '🛡️ अधिकारी मोड (लॉगआउट)'
+  }
+};
+
+const langToggleBtn = document.getElementById('langToggleBtn');
+if (langToggleBtn) {
+  langToggleBtn.addEventListener('click', () => {
+    currentLang = currentLang === 'en' ? 'hi' : 'en';
+    const t = translations[currentLang];
+
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const key = el.getAttribute('data-i18n');
+      if (t[key]) {
+        if (key === 'heroTitle') el.innerHTML = t[key];
+        else el.textContent = t[key];
+      }
+    });
+
+    const gpsBtn = document.getElementById('gpsBtn');
+    if (gpsBtn) gpsBtn.textContent = t.gpsBtn;
+    if (officerModeBtn) {
+      officerModeBtn.textContent = isOfficerMode ? t.officerLogout : t.officerLogin;
+    }
+
+    langToggleBtn.textContent = currentLang === 'en' ? 'अ / A' : 'A / अ';
+  });
+}
+
+// ==========================================
+// 2. OFFICER EXPORT REPORT (CSV & PDF)
+// ==========================================
+const exportCsvBtn = document.getElementById('exportCsvBtn');
+if (exportCsvBtn) {
+  exportCsvBtn.addEventListener('click', () => {
+    if (!issues.length) return alert('Export karne ke liye koi complaint nahi hai.');
+
+    const headers = ['Tracking ID', 'Title', 'Category', 'Department', 'Location', 'Priority', 'Score', 'Status', 'Upvotes', 'Reported At'];
+    const rows = issues.map(i => [
+      `CP-MP-${i.id}`,
+      `"${(i.title || '').replace(/"/g, '""')}"`,
+      `"${i.category || ''}"`,
+      `"${i.department || ''}"`,
+      `"${(i.location || '').replace(/"/g, '""')}"`,
+      i.priority,
+      i.priorityScore,
+      i.status,
+      i.upvotes || 0,
+      `"${i.createdAt || ''}"`
+    ]);
+
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `CivicPulse_MP_Report_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  });
+}
+
+const exportPdfBtn = document.getElementById('exportPdfBtn');
+if (exportPdfBtn) {
+  exportPdfBtn.addEventListener('click', () => {
+    if (!issues.length) return alert('Export karne ke liye koi complaint nahi hai.');
+
+    const reportWindow = window.open('', '_blank');
+    const rowsHtml = issues.map(i => `
+      <tr>
+        <td>CP-MP-${i.id}</td>
+        <td>${i.title}</td>
+        <td>${i.category}</td>
+        <td>${i.department}</td>
+        <td>${i.location}</td>
+        <td><b>${i.priority}</b> (${i.priorityScore})</td>
+        <td>${i.status}</td>
+      </tr>
+    `).join('');
+
+    reportWindow.document.write(`
+      <html>
+        <head>
+          <title>CivicPulse AI - MP Civic Report</title>
+          <style>
+            body { font-family: Arial, sans-serif; padding: 20px; color: #0f172a; }
+            h2 { margin-bottom: 4px; }
+            p { color: #475569; margin-top: 0; font-size: 13px; }
+            table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 12px; }
+            th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; }
+            th { background: #1e293b; color: #ffffff; }
+          </style>
+        </head>
+        <body>
+          <h2>CivicPulse AI — Madhya Pradesh Official Issue Report</h2>
+          <p>Generated on: ${new Date().toLocaleString('en-IN')} | Total Issues: ${issues.length}</p>
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th><th>Title</th><th>Category</th><th>Department</th><th>Location</th><th>Priority</th><th>Status</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </body>
+      </html>
+    `);
+    reportWindow.document.close();
+    reportWindow.print();
+  });
+}
 
 // Filters
 statusFilter.addEventListener('change', renderIssues);

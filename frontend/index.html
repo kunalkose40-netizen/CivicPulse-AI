@@ -29,19 +29,30 @@
       <div class="pulse-ring"><span class="pulse-dot"></span></div>
       <div>
         <div class="logo">CivicPulse <span>AI</span></div>
-        <p class="tagline">Madhya Pradesh Civic Command Center</p>
+        <p class="tagline" data-i18n="tagline">Madhya Pradesh Civic Command Center</p>
       </div>
     </a>
 
     <nav class="nav-links">
-      <a href="#home">Home</a>
-      <a href="#command-center">Report & Queue</a>
-      <a href="#mp-map-section">MP Live Map</a>
-      <a href="#analytics-section">Analytics</a>
-      <a href="#track-section">Track Status</a>
+      <a href="#home" data-i18n="navHome">Home</a>
+      <a href="#command-center" data-i18n="navReport">Report & Queue</a>
+      <a href="#mp-map-section" data-i18n="navMap">MP Live Map</a>
+      <a href="#analytics-section" data-i18n="navAnalytics">Analytics</a>
+      <a href="#track-section" data-i18n="navTrack">Track Status</a>
     </nav>
 
-    <div style="display: flex; align-items: center; gap: 10px;">
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+      <!-- Hindi / English Toggle -->
+      <button type="button" class="nav-action-btn" id="langToggleBtn" title="Switch Language">
+        अ / A
+      </button>
+
+      <!-- Officer Export Controls (Officer Mode mein dikhenge) -->
+      <div id="exportControls" style="display: none; gap: 8px; align-items: center;">
+        <button type="button" class="nav-action-btn export-btn" id="exportCsvBtn">📥 CSV</button>
+        <button type="button" class="nav-action-btn export-btn" id="exportPdfBtn">📄 PDF</button>
+      </div>
+
       <button type="button" class="officer-btn" id="officerModeBtn">
         🔒 Officer Login
       </button>
@@ -56,12 +67,12 @@
   <!-- Hero Section -->
   <section class="hero" id="home">
     <div class="hero-content">
-      <span class="hero-badge">All 55 Districts of Madhya Pradesh Covered</span>
-      <h1>AI-Powered Civic Issue Detection & <span>Faster Resolution</span></h1>
-      <p>Bhopal se Indore, Gwalior se Jabalpur tak — road potholes, garbage, water supply ya streetlight issues report karein. Hamara AI automatically severity score aur department assign karta hai.</p>
+      <span class="hero-badge" data-i18n="heroBadge">All 55 Districts of Madhya Pradesh Covered</span>
+      <h1 data-i18n="heroTitle">AI-Powered Civic Issue Detection & <span>Faster Resolution</span></h1>
+      <p data-i18n="heroDesc">Bhopal se Indore, Gwalior se Jabalpur tak — road potholes, garbage, water supply ya streetlight issues report karein. Hamara AI automatically severity score aur department assign karta hai.</p>
       <div class="hero-actions">
-        <a href="#command-center" class="btn-primary hero-btn">Report an Issue Now</a>
-        <a href="#mp-map-section" class="btn-secondary">Explore MP Live Map</a>
+        <a href="#command-center" class="btn-primary hero-btn" data-i18n="heroBtn1">Report an Issue Now</a>
+        <a href="#mp-map-section" class="btn-secondary" data-i18n="heroBtn2">Explore MP Live Map</a>
       </div>
     </div>
 
@@ -69,18 +80,18 @@
     <div class="workflow-grid">
       <div class="workflow-card">
         <span class="step-num">01</span>
-        <h3>Snap & Pin Location</h3>
-        <p>Photo upload karein aur All-MP district select karein ya GPS auto-detect use karein.</p>
+        <h3 data-i18n="step1Title">Snap & Pin Location</h3>
+        <p data-i18n="step1Desc">Photo upload karein aur All-MP district select karein ya GPS auto-detect use karein.</p>
       </div>
       <div class="workflow-card">
         <span class="step-num">02</span>
-        <h3>AI Priority Triage</h3>
-        <p>System issue ko analyze karke High/Medium/Low priority aur exact MP department tag karta hai.</p>
+        <h3 data-i18n="step2Title">AI Priority Triage</h3>
+        <p data-i18n="step2Desc">System issue ko analyze karke High/Medium/Low priority aur exact MP department tag karta hai.</p>
       </div>
       <div class="workflow-card">
         <span class="step-num">03</span>
-        <h3>Live Tracking & Action</h3>
-        <p>Har complaint ko unique Tracking ID milti hai aur live map par resolution track hota hai.</p>
+        <h3 data-i18n="step3Title">Live Tracking & Action</h3>
+        <p data-i18n="step3Desc">Har complaint ko unique Tracking ID milti hai aur live map par resolution track hota hai.</p>
       </div>
     </div>
   </section>
@@ -88,19 +99,19 @@
   <!-- Stats Bar -->
   <section class="stats-bar">
     <div class="stat-card">
-      <span class="stat-label">Total MP Issues</span>
+      <span class="stat-label" data-i18n="statTotal">Total MP Issues</span>
       <span class="stat-value" id="totalCount">0</span>
     </div>
     <div class="stat-card stat-high">
-      <span class="stat-label">High Priority</span>
+      <span class="stat-label" data-i18n="statHigh">High Priority</span>
       <span class="stat-value" id="highCount">0</span>
     </div>
     <div class="stat-card stat-pending">
-      <span class="stat-label">Pending Action</span>
+      <span class="stat-label" data-i18n="statPending">Pending Action</span>
       <span class="stat-value" id="pendingCount">0</span>
     </div>
     <div class="stat-card stat-resolved">
-      <span class="stat-label">Resolved</span>
+      <span class="stat-label" data-i18n="statResolved">Resolved</span>
       <span class="stat-value" id="resolvedCount">0</span>
     </div>
   </section>
@@ -111,26 +122,26 @@
     <!-- Left: Report Issue Form -->
     <section class="card form-section">
       <div class="card-heading">
-        <h2>Report a Civic Issue</h2>
+        <h2 data-i18n="formHeading">Report a Civic Issue</h2>
         <span class="ai-chip">AI Auto-Triage</span>
       </div>
 
       <form id="issueForm">
         <div class="form-group">
-          <label for="title">Issue Title</label>
+          <label for="title" data-i18n="lblTitle">Issue Title</label>
           <input type="text" id="title" placeholder="e.g., Large pothole near MP Nagar" required>
         </div>
 
         <!-- All MP District Selector -->
         <div class="form-row">
           <div class="form-group">
-            <label for="district">District (Madhya Pradesh)</label>
+            <label for="district" data-i18n="lblDistrict">District (Madhya Pradesh)</label>
             <select id="district" required>
               <option value="">Select MP District...</option>
             </select>
           </div>
           <div class="form-group">
-            <label for="location">Area / Ward / Landmark</label>
+            <label for="location" data-i18n="lblLocation">Area / Ward / Landmark</label>
             <input type="text" id="location" placeholder="e.g., Zone 2, Patel Nagar" required>
           </div>
         </div>
@@ -141,14 +152,14 @@
 
         <div class="form-group">
           <div class="label-row">
-            <label for="description">Description</label>
+            <label for="description" data-i18n="lblDesc">Description</label>
             <button type="button" class="voice-btn" id="voiceBtn">🎤 Speak (Hindi/Eng)</button>
           </div>
           <textarea id="description" rows="4" placeholder="Issue ke baare mein detail likhein..." required></textarea>
         </div>
 
         <div class="form-group">
-          <label for="photo">Upload Photo (Optional)</label>
+          <label for="photo" data-i18n="lblPhoto">Upload Photo (Optional)</label>
           <div class="upload-zone" id="uploadZone">
             <input type="file" id="photo" accept="image/*">
             <div class="upload-placeholder" id="uploadPlaceholder">
@@ -164,7 +175,7 @@
           </div>
         </div>
 
-        <button type="submit" class="btn-primary">Submit Issue to Command Center</button>
+        <button type="submit" class="btn-primary" data-i18n="submitBtn">Submit Issue to Command Center</button>
       </form>
     </section>
 
@@ -173,7 +184,7 @@
       <div class="dashboard-header">
         <div class="queue-title">
           <span class="queue-dot"></span>
-          <h2>Live Issue Priority Queue</h2>
+          <h2 data-i18n="queueHeading">Live Issue Priority Queue</h2>
         </div>
       </div>
 
@@ -202,8 +213,8 @@
     <div class="card">
       <div class="section-header">
         <div>
-          <h2>Madhya Pradesh Live Issue Map</h2>
-          <p class="section-sub">Har reported issue apne MP district par color-coded pin ke saath live dikhta hai (Red = High, Amber = Medium, Green = Low).</p>
+          <h2 data-i18n="mapHeading">Madhya Pradesh Live Issue Map</h2>
+          <p class="section-sub" data-i18n="mapSub">Har reported issue apne MP district par color-coded pin ke saath live dikhta hai (Red = High, Amber = Medium, Green = Low).</p>
         </div>
         <span class="ai-chip">Interactive Geo-Tracker</span>
       </div>
@@ -216,7 +227,7 @@
     <div class="analytics-grid">
       <div class="card">
         <div class="card-heading">
-          <h2>Issues by Category</h2>
+          <h2 data-i18n="chartCatHeading">Issues by Category</h2>
           <span class="ai-chip">Live Data</span>
         </div>
         <div class="chart-box">
@@ -225,7 +236,7 @@
       </div>
       <div class="card">
         <div class="card-heading">
-          <h2>Top Active MP Districts</h2>
+          <h2 data-i18n="chartDistHeading">Top Active MP Districts</h2>
           <span class="ai-chip">Statewide</span>
         </div>
         <div class="chart-box">
@@ -240,13 +251,13 @@
     <div class="card track-card">
       <div class="section-header">
         <div>
-          <h2>Track Your Complaint Status</h2>
-          <p class="section-sub">Apna Issue ID (jaise <code>101</code> ya <code>CP-MP-101</code>) ya Title enter karein live resolution timeline dekhne ke liye.</p>
+          <h2 data-i18n="trackHeading">Track Your Complaint Status</h2>
+          <p class="section-sub" data-i18n="trackSub">Apna Issue ID (jaise <code>101</code> ya <code>CP-MP-101</code>) ya Title enter karein live resolution timeline dekhne ke liye.</p>
         </div>
       </div>
       <div class="track-search">
         <input type="text" id="trackInput" placeholder="Enter Tracking ID (e.g., CP-MP-101) or keyword...">
-        <button class="btn-primary track-btn" id="trackBtn">Track Status</button>
+        <button class="btn-primary track-btn" id="trackBtn" data-i18n="trackBtn">Track Status</button>
       </div>
       <div id="trackResult" class="track-result"></div>
     </div>
@@ -257,7 +268,7 @@
     <div class="footer-inner">
       <div>
         <div class="logo">CivicPulse <span>AI</span></div>
-        <p class="tagline">Smart Civic Issue Detection & Resolution Platform — Madhya Pradesh</p>
+        <p class="tagline" data-i18n="footerTag">Smart Civic Issue Detection & Resolution Platform — Madhya Pradesh</p>
       </div>
       <div class="helplines">
         <span class="helpline-pill">MP CM Helpline: <strong>181</strong></span>
