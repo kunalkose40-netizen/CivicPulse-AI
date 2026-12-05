@@ -1,6 +1,6 @@
- const API_URL = (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost')
+  const API_URL = (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost')
   ? 'http://localhost:5000/api/issues'
-  : '/api/issues';
+  : 'https://civicpulse-ai-ftk0.onrender.com/api/issues';
 
 // All 55 Districts of Madhya Pradesh with Coordinates (for Live MP Map)
 const MP_DISTRICTS = {
