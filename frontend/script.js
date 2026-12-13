@@ -1,6 +1,27 @@
- // Cross-Access Guard: If Admin is logged in on this browser, block Citizen Portal
-if (localStorage.getItem('cp_admin_token')) {
-  window.location.replace('/admin');
+ // ==========================================
+// 3-STAGE CITIZEN GATEWAY STATE (PAGE 1 -> PAGE 2 -> CITIZEN APP)
+// ==========================================
+let citizenSession = JSON.parse(localStorage.getItem('cp_citizen_session') || 'null');
+let pendingOtpPhone = '';
+
+function showCitizenStage(stage) {
+  const p1 = document.getElementById('pageOneRoleGate');
+  const p2 = document.getElementById('pageTwoCitizenLogin');
+  const app = document.getElementById('citizenPortalApp');
+  const badge = document.getElementById('loggedCitizenBadge');
+
+  if (!p1 || !p2 || !app) return;
+
+  p1.style.display = stage === 1 ? 'flex' : 'none';
+  p2.style.display = stage === 2 ? 'flex' : 'none';
+  app.style.display = stage === 3 ? 'block' : 'none';
+
+  if (stage === 3 && citizenSession) {
+    if (badge) badge.textContent = `👤 +91 ${citizenSession.phone}`;
+    if (typeof mpMap !== 'undefined' && mpMap) {
+      setTimeout(() => mpMap.invalidateSize(), 250);
+    }
+  }
 }
 
 const API_URL = '/api/issues';
@@ -490,6 +511,7 @@ issueForm.addEventListener('submit', async function (e) {
         district,
         location: fullLocation,
         description,
+        citizenPhone: citizenSession ? citizenSession.phone : '',
         photo: compressedPhotoDataUrl,
         lat: detectedCoords ? detectedCoords.lat : null,
         lng: detectedCoords ? detectedCoords.lng : null,
@@ -573,9 +595,35 @@ document.getElementById('trackBtn').addEventListener('click', () => {
   `;
 });
 
-// Hindi / English Toggle
+// Hindi / English Toggle (Includes Page 1, Page 2 & Citizen App)
 const translations = {
   en: {
+    p1Title: 'CivicPulse AI — Madhya Pradesh',
+    p1Sub: 'Select your portal to continue',
+    p1CitizenHead: 'Citizen Portal',
+    p1CitizenSub: 'Report civic issues, track status & download official receipts',
+    p1CitizenBtn: 'Citizen Login →',
+    p1AdminHead: 'Officer / Admin Portal',
+    p1AdminSub: 'Department command center, SLA monitoring & route dispatch',
+    p1AdminBtn: 'Admin / Officer Login →',
+    btnBack: '← Back',
+    p2GuideTitle: 'How CivicPulse AI Works for Citizens',
+    p2Intro: 'Report road potholes, garbage overflow, water supply disruption, or broken streetlights across all 55 districts of Madhya Pradesh, download official receipts, and track real-time resolution.',
+    gStep1Title: 'Quick Mobile + OTP Login',
+    gStep1Desc: 'Enter your 10-digit mobile number below and verify with a 6-digit OTP for instant, secure access.',
+    gStep2Title: 'Snap, Pin & Describe',
+    gStep2Desc: 'Select your MP district, pin your exact GPS location, upload a photo, and describe the issue in Hindi or English.',
+    gStep3Title: 'Instant AI Severity & Routing',
+    gStep3Desc: 'Our AI engine scores urgency and routes your complaint straight to Municipal, PWD, PHE, or Electricity.',
+    gStep4Title: 'Live MP Map Tracking & Proof',
+    gStep4Desc: 'Download your official PDF Receipt (CP-MP-XXX), track real-time status on the MP map, and verify completion photo proof.',
+    otpBoxTitle: 'Citizen Mobile Verification',
+    otpBoxSub: 'Verify your mobile number to enter the Citizen Portal',
+    lblMobile: 'Mobile Number (+91)',
+    btnSendOtp: 'Send OTP →',
+    lblEnterOtp: 'Enter 6-Digit OTP',
+    btnVerifyOtp: '✓ Verify & Open Citizen Site',
+    btnLogout: '🚪 Logout',
     tagline: 'Madhya Pradesh Civic Command Center',
     navHome: 'Home',
     navReport: 'Report & Queue',
@@ -616,6 +664,32 @@ const translations = {
     gpsBtn: '📍 Use My Current GPS Location'
   },
   hi: {
+    p1Title: 'CivicPulse AI — मध्य प्रदेश',
+    p1Sub: 'आगे बढ़ने के लिए अपना पोर्टल चुनें',
+    p1CitizenHead: 'नागरिक पोर्टल (Citizen)',
+    p1CitizenSub: 'शिकायत दर्ज करें, लाइव स्थिति ट्रैक करें और आधिकारिक रसीद पाएं',
+    p1CitizenBtn: 'नागरिक लॉगिन →',
+    p1AdminHead: 'अधिकारी / एडमिन पोर्टल',
+    p1AdminSub: 'विभागीय कमांड सेंटर, SLA निगरानी और ब्लू रूट डिस्पैच',
+    p1AdminBtn: 'एडमिन / अधिकारी लॉगिन →',
+    btnBack: '← वापस',
+    p2GuideTitle: 'नागरिकों के लिए CivicPulse AI कैसे काम करता है',
+    p2Intro: 'मध्य प्रदेश के सभी 55 जिलों में सड़क के गड्ढे, कचरा, पानी की समस्या या खराब स्ट्रीटलाइट की शिकायत दर्ज करें, आधिकारिक रसीद डाउनलोड करें और समाधान लाइव ट्रैक करें।',
+    gStep1Title: 'मोबाइल + OTP से तुरंत लॉगिन',
+    gStep1Desc: 'नीचे अपना 10-अंकों का मोबाइल नंबर डालें और 6-अंकों के OTP से सुरक्षित प्रवेश करें।',
+    gStep2Title: 'फोटो, GPS लोकेशन और विवरण दें',
+    gStep2Desc: 'अपना म.प्र. जिला चुनें, GPS लोकेशन पिन करें, फोटो अपलोड करें और हिंदी या अंग्रेजी में शिकायत लिखें।',
+    gStep3Title: 'AI द्वारा तुरंत विभाग आवंटन',
+    gStep3Desc: 'हमारा AI तुरंत गंभीरता जांचता है और शिकायत सीधे नगर निगम, PWD, PHE या विद्युत विभाग को भेजता है।',
+    gStep4Title: 'लाइव ट्रैकिंग, रसीद और समाधान प्रमाण',
+    gStep4Desc: 'अपनी आधिकारिक PDF रसीद (CP-MP-XXX) डाउनलोड करें, म.प्र. मैप पर स्थिति देखें और फोटो प्रमाण जांचें।',
+    otpBoxTitle: 'नागरिक मोबाइल सत्यापन',
+    otpBoxSub: 'नागरिक पोर्टल खोलने के लिए अपना मोबाइल नंबर सत्यापित करें',
+    lblMobile: 'मोबाइल नंबर (+91)',
+    btnSendOtp: 'OTP भेजें →',
+    lblEnterOtp: '6-अंकों का OTP दर्ज करें',
+    btnVerifyOtp: '✓ सत्यापित करें और साइट खोलें',
+    btnLogout: '🚪 लॉगआउट',
     tagline: 'मध्य प्रदेश स्मार्ट सिविक कमांड सेंटर',
     navHome: 'होम',
     navReport: 'शिकायत दर्ज करें',
@@ -657,23 +731,102 @@ const translations = {
   }
 };
 
-const langToggleBtn = document.getElementById('langToggleBtn');
-if (langToggleBtn) {
-  langToggleBtn.addEventListener('click', () => {
-    currentLang = currentLang === 'en' ? 'hi' : 'en';
-    const t = translations[currentLang];
-    document.querySelectorAll('[data-i18n]').forEach(el => {
-      const key = el.getAttribute('data-i18n');
-      if (t[key]) {
-        if (key === 'heroTitle') el.innerHTML = t[key];
-        else el.textContent = t[key];
-      }
-    });
-    const gpsBtn = document.getElementById('gpsBtn');
-    if (gpsBtn) gpsBtn.textContent = t.gpsBtn;
-    langToggleBtn.textContent = currentLang === 'en' ? 'अ / A' : 'A / अ';
+function applyLanguage(lang) {
+  const t = translations[lang];
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if (t[key]) {
+      if (key === 'heroTitle') el.innerHTML = t[key];
+      else el.textContent = t[key];
+    }
+  });
+  const gpsBtn = document.getElementById('gpsBtn');
+  if (gpsBtn) gpsBtn.textContent = t.gpsBtn;
+  document.querySelectorAll('.lang-switch-btn').forEach(btn => {
+    btn.textContent = lang === 'en' ? 'अ / A' : 'A / अ';
   });
 }
+
+document.querySelectorAll('.lang-switch-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    currentLang = currentLang === 'en' ? 'hi' : 'en';
+    applyLanguage(currentLang);
+  });
+});
+
+// Wire Up Page 1 -> Page 2 -> Page 3 Navigation & OTP Auth
+document.addEventListener('DOMContentLoaded', () => {
+  if (citizenSession && citizenSession.token) {
+    showCitizenStage(3);
+  } else {
+    showCitizenStage(1);
+  }
+
+  const goP2Btn = document.getElementById('goToCitizenPage2Btn');
+  const backP1Btn = document.getElementById('backToPage1Btn');
+  const sendOtpForm = document.getElementById('sendOtpForm');
+  const verifyOtpForm = document.getElementById('verifyOtpForm');
+  const demoBanner = document.getElementById('demoOtpBanner');
+
+  if (goP2Btn) goP2Btn.addEventListener('click', () => showCitizenStage(2));
+  if (backP1Btn) backP1Btn.addEventListener('click', () => showCitizenStage(1));
+
+  if (sendOtpForm) {
+    sendOtpForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const phone = document.getElementById('citizenPhoneInput').value.trim();
+      const res = await fetch('/api/citizen/send-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone })
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.error);
+
+      pendingOtpPhone = phone;
+      sendOtpForm.style.display = 'none';
+      verifyOtpForm.style.display = 'block';
+      demoBanner.style.display = 'block';
+      demoBanner.innerHTML = `📲 <strong>OTP Sent to +91 ${phone}:</strong> Verification Code is <strong>${data.demoOtp}</strong>`;
+    });
+  }
+
+  if (verifyOtpForm) {
+    verifyOtpForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const otp = document.getElementById('citizenOtpInput').value.trim();
+      const res = await fetch('/api/citizen/verify-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: pendingOtpPhone, otp })
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.error);
+
+      citizenSession = { token: data.token, phone: data.phone };
+      localStorage.setItem('cp_citizen_session', JSON.stringify(citizenSession));
+      showCitizenStage(3);
+    });
+  }
+
+  const changePhoneBtn = document.getElementById('changePhoneBtn');
+  if (changePhoneBtn) {
+    changePhoneBtn.addEventListener('click', () => {
+      verifyOtpForm.style.display = 'none';
+      demoBanner.style.display = 'none';
+      sendOtpForm.style.display = 'block';
+    });
+  }
+
+  const logoutBtn = document.getElementById('citizenLogoutBtn');
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', () => {
+      localStorage.removeItem('cp_citizen_session');
+      citizenSession = null;
+      showCitizenStage(1);
+    });
+  }
+});
 
 statusFilter.addEventListener('change', renderIssues);
 districtFilter.addEventListener('change', renderIssues);

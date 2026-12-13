@@ -20,9 +20,15 @@ app.use(express.static(FRONTEND_DIR));
 
 // Active Session Tokens (in-memory)
 const activeSessions = new Map();
+const citizenSessions = new Map();
+const otpStore = new Map();
 
 function hashSecret(str) {
   return crypto.createHash('sha256').update(String(str)).digest('hex');
+}
+
+function normalizePhone(phone) {
+  return String(phone || '').replace(/\D/g, '').slice(-10);
 }
 
 function loadJson(filePath, fallback) {
@@ -119,6 +125,52 @@ function requireAdminAuth(req, res, next) {
   req.adminUser = session;
   next();
 }
+
+// ==========================================
+// CITIZEN PHONE + OTP AUTHENTICATION
+// ==========================================
+
+app.post('/api/citizen/send-otp', (req, res) => {
+  const cleanPhone = normalizePhone(req.body.phone);
+  if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+    return res.status(400).json({ error: 'Kripya sahi 10-digit Indian mobile number enter karein.' });
+  }
+
+  const otp = String(Math.floor(100000 + Math.random() * 900000));
+  otpStore.set(cleanPhone, { otp, expiresAt: Date.now() + 5 * 60 * 1000 });
+  console.log(`[CivicPulse Citizen OTP] Phone: ${cleanPhone} | OTP: ${otp}`);
+
+  res.json({
+    message: 'OTP bhej diya gaya hai (5 minute ke liye valid).',
+    demoOtp: otp
+  });
+});
+
+app.post('/api/citizen/verify-otp', (req, res) => {
+  const cleanPhone = normalizePhone(req.body.phone);
+  const enteredOtp = String(req.body.otp || '').trim();
+  const record = otpStore.get(cleanPhone);
+
+  if (!record || Date.now() > record.expiresAt) {
+    return res.status(400).json({ error: 'OTP expire ho gaya hai ya generate nahi hua. Dubara Send OTP karein.' });
+  }
+  if (record.otp !== enteredOtp) {
+    return res.status(400).json({ error: 'Galat OTP! Kripya sahi 6-digit OTP enter karein.' });
+  }
+
+  otpStore.delete(cleanPhone);
+  const token = crypto.randomBytes(24).toString('hex');
+  citizenSessions.set(token, { phone: cleanPhone, role: 'citizen', loginAt: Date.now() });
+
+  res.json({ token, phone: cleanPhone });
+});
+
+app.get('/api/citizen/session', (req, res) => {
+  const token = (req.headers.authorization || '').replace('Bearer ', '').trim();
+  const session = citizenSessions.get(token);
+  if (!session) return res.status(401).json({ valid: false });
+  res.json({ valid: true, phone: session.phone });
+});
 
 // ==========================================
 // ADMIN AUTH & HIERARCHY ENDPOINTS
@@ -292,7 +344,7 @@ app.get('/api/issues', (req, res) => {
 
 // 2. Submit new issue (with Exact GPS, SLA Deadline & AI Duplicate Detection)
 app.post('/api/issues', async (req, res) => {
-  const { title, location, district, description, photo, lat, lng, forceDuplicate } = req.body;
+  const { title, location, district, description, photo, lat, lng, forceDuplicate, citizenPhone } = req.body;
 
   if (!title || !location || !description) {
     return res.status(400).json({ error: 'Title, location aur description zaroori hai.' });
@@ -332,6 +384,7 @@ app.post('/api/issues', async (req, res) => {
     lat: typeof lat === 'number' ? lat : null,
     lng: typeof lng === 'number' ? lng : null,
     description,
+    citizenPhone: normalizePhone(citizenPhone),
     photo: photo || null,
     afterPhoto: null,
     resolutionNote: '',
