@@ -11,14 +11,12 @@ const DATA_FILE = path.join(__dirname, 'issues.json');
 const ADMINS_FILE = path.join(__dirname, 'admins.json');
 const FRONTEND_DIR = path.join(__dirname, '..', 'frontend');
 
-// Auto-Purge Grace Period after Resolution (Default: 24 hours; set AUTO_PURGE_MINUTES in Render for quick demo)
 const AUTO_PURGE_MS = (Number(process.env.AUTO_PURGE_MINUTES) || 1440) * 60 * 1000;
 
 app.use(cors());
 app.use(express.json({ limit: '15mb' }));
 app.use(express.static(FRONTEND_DIR));
 
-// Active Session Tokens (in-memory)
 const activeSessions = new Map();
 const citizenSessions = new Map();
 const otpStore = new Map();
@@ -47,30 +45,28 @@ function saveJson(filePath, data) {
 
 let issues = loadJson(DATA_FILE, []);
 let adminStore = loadJson(ADMINS_FILE, {
-  superAdmin: null, // Created on first visit to /admin
-  officers: []      // Created dynamically by Super Admin
+  superAdmin: null,
+  officers: []
 });
 
-// SLA Duration by Priority (High: 24h, Medium: 72h, Low: 7d)
 function getSlaDurationMs(priority) {
   if (priority === 'High') return 24 * 60 * 60 * 1000;
   if (priority === 'Medium') return 72 * 60 * 60 * 1000;
   return 7 * 24 * 60 * 60 * 1000;
 }
 
-// AI Auto-Purge Background Worker (Deletes resolved issues after grace period)
 function runAutoPurge() {
   const now = Date.now();
   const beforeCount = issues.length;
   issues = issues.filter(issue => {
-    if (issue.status === 'Resolved' && issue.resolvedAtMs) {
+    if ((issue.status === 'Resolved' || issue.status === 'Rejected (Fake)') && issue.resolvedAtMs) {
       return (now - issue.resolvedAtMs) < AUTO_PURGE_MS;
     }
     return true;
   });
   if (issues.length !== beforeCount) {
     saveJson(DATA_FILE, issues);
-    console.log(`[AI Auto-Purge] Cleaned ${beforeCount - issues.length} expired resolved issue(s).`);
+    console.log(`[AI Auto-Purge] Cleaned ${beforeCount - issues.length} expired issue(s).`);
   }
 }
 setInterval(runAutoPurge, 30 * 1000);
@@ -81,7 +77,32 @@ function getNextId() {
   return maxId + 1;
 }
 
-// Fallback Local AI Triage if external AI Engine is unreachable
+function isSpamOrGibberish(title, description) {
+  const t = String(title || '').trim().toLowerCase();
+  const d = String(description || '').trim().toLowerCase();
+  const combined = `${t} ${d}`;
+
+  if (t.length < 4 || d.length < 10) {
+    return 'Complaint title (kam se kam 4 letters) aur description (kam se kam 10 letters) meaningful likhein.';
+  }
+
+  if (/^(test|testing|demo|hello|hi|asdf|qwerty|zxcv|abcd|1234|xyz|fake|prank|nothing|none)+[\s\d!.]*$/i.test(t) ||
+      /^(test|testing|demo|hello|hi|asdf|qwerty|zxcv|abcd|1234|xyz|fake|prank|nothing|none)+[\s\d!.]*$/i.test(d)) {
+    return 'AI Spam Guard: Test ya dummy text allowed nahi hai. Kripya asli civic samasya likhein.';
+  }
+
+  if (/(.)\1{5,}/.test(combined)) {
+    return 'AI Spam Guard: Repeated characters ya gibberish text detect hua hai.';
+  }
+
+  const validLetters = (combined.match(/[a-z\u0900-\u097F]/gi) || []).length;
+  if (validLetters < 8) {
+    return 'AI Spam Guard: Kripya shabdon mein apni samasya ka sahi vivaran dein.';
+  }
+
+  return null;
+}
+
 function localAiFallback(title, description) {
   const text = `${title} ${description}`.toLowerCase();
   if (/fire|electric|wire|shock|accident|collapse|flood|open manhole|bridge|hospital|gas leak|spark/.test(text)) {
@@ -114,7 +135,6 @@ async function analyzeWithAI(title, description) {
   }
 }
 
-// Auth Middleware for Protected Admin Endpoints
 function requireAdminAuth(req, res, next) {
   const authHeader = req.headers.authorization || '';
   const token = authHeader.replace('Bearer ', '').trim();
@@ -173,10 +193,9 @@ app.get('/api/citizen/session', (req, res) => {
 });
 
 // ==========================================
-// ADMIN AUTH & HIERARCHY ENDPOINTS
+// ADMIN AUTH & HIERARCHY ENDPOINTS (STATE -> DISTRICT -> TEHSIL/BLOCK)
 // ==========================================
 
-// Check if Super Admin is already initialized
 app.get('/api/admin/status', (req, res) => {
   res.json({
     initialized: Boolean(adminStore.superAdmin),
@@ -184,7 +203,6 @@ app.get('/api/admin/status', (req, res) => {
   });
 });
 
-// First-Time Super Admin Setup (Zero Hardcoded Credentials)
 app.post('/api/admin/setup', (req, res) => {
   if (adminStore.superAdmin) {
     return res.status(403).json({ error: 'Super Admin pehle se setup ho chuka hai.' });
@@ -200,13 +218,13 @@ app.post('/api/admin/setup', (req, res) => {
     recoveryPinHash: hashSecret(String(recoveryPin).trim()),
     role: 'superadmin',
     district: 'All MP',
+    tehsil: '',
     createdAt: new Date().toISOString()
   };
   saveJson(ADMINS_FILE, adminStore);
   res.status(201).json({ message: 'State Super Admin account created successfully!' });
 });
 
-// Admin Login (Super Admin + District Officers)
 app.post('/api/admin/login', (req, res) => {
   const { userId, password } = req.body;
   if (!userId || !password) {
@@ -217,7 +235,6 @@ app.post('/api/admin/login', (req, res) => {
   const envOverridePass = process.env.SUPERADMIN_PASSWORD;
   let matchedUser = null;
 
-  // Check Super Admin
   if (adminStore.superAdmin && adminStore.superAdmin.userId === cleanId) {
     const validPass =
       adminStore.superAdmin.passwordHash === hashSecret(password) ||
@@ -227,12 +244,12 @@ app.post('/api/admin/login', (req, res) => {
         userId: adminStore.superAdmin.userId,
         role: 'superadmin',
         district: 'All MP',
+        tehsil: '',
         name: 'State Super Admin'
       };
     }
   }
 
-  // Check District Officer
   if (!matchedUser) {
     const officer = adminStore.officers.find(o => o.userId === cleanId && o.active !== false);
     if (officer && officer.passwordHash === hashSecret(password)) {
@@ -240,7 +257,8 @@ app.post('/api/admin/login', (req, res) => {
         userId: officer.userId,
         role: 'officer',
         district: officer.district,
-        name: officer.name || `${officer.district} Officer`
+        tehsil: officer.tehsil || '',
+        name: officer.name || `${officer.tehsil ? officer.tehsil + ', ' : ''}${officer.district} Officer`
       };
     }
   }
@@ -254,7 +272,6 @@ app.post('/api/admin/login', (req, res) => {
   res.json({ token, user: matchedUser });
 });
 
-// Forgot Password Recovery (Super Admin via Master Recovery PIN)
 app.post('/api/admin/recover-superadmin', (req, res) => {
   const { userId, recoveryPin, newPassword } = req.body;
   if (!adminStore.superAdmin) {
@@ -275,28 +292,27 @@ app.post('/api/admin/recover-superadmin', (req, res) => {
   res.json({ message: 'Super Admin password reset ho gaya! Ab naye password se login karein.' });
 });
 
-// Super Admin: List District Officers
 app.get('/api/admin/officers', requireAdminAuth, (req, res) => {
   if (req.adminUser.role !== 'superadmin') {
     return res.status(403).json({ error: 'Sirf State Super Admin officers manage kar sakta hai.' });
   }
-  const safeList = adminStore.officers.map(({ userId, name, district, active, createdAt }) => ({
-    userId, name, district, active: active !== false, createdAt
+  const safeList = adminStore.officers.map(({ userId, name, district, tehsil, active, createdAt }) => ({
+    userId, name, district, tehsil: tehsil || '', active: active !== false, createdAt
   }));
   res.json(safeList);
 });
 
-// Super Admin: Create or Reset District Officer
 app.post('/api/admin/officers', requireAdminAuth, (req, res) => {
   if (req.adminUser.role !== 'superadmin') {
     return res.status(403).json({ error: 'Sirf State Super Admin officers bana sakta hai.' });
   }
-  const { userId, name, district, password } = req.body;
+  const { userId, name, district, tehsil, password } = req.body;
   if (!userId || !district || !password) {
     return res.status(400).json({ error: 'User ID, District aur Password zaroori hai.' });
   }
 
   const cleanId = userId.trim();
+  const cleanTehsil = (tehsil || '').trim();
   if (adminStore.superAdmin && adminStore.superAdmin.userId === cleanId) {
     return res.status(400).json({ error: 'Ye User ID Super Admin ke liye reserved hai.' });
   }
@@ -304,8 +320,9 @@ app.post('/api/admin/officers', requireAdminAuth, (req, res) => {
   const existingIdx = adminStore.officers.findIndex(o => o.userId === cleanId);
   const officerRecord = {
     userId: cleanId,
-    name: (name || `${district} Officer`).trim(),
+    name: (name || `${cleanTehsil || district} Officer`).trim(),
     district: district.trim(),
+    tehsil: cleanTehsil,
     passwordHash: hashSecret(password),
     active: true,
     createdAt: new Date().toLocaleDateString('en-IN')
@@ -317,10 +334,11 @@ app.post('/api/admin/officers', requireAdminAuth, (req, res) => {
     adminStore.officers.push(officerRecord);
   }
   saveJson(ADMINS_FILE, adminStore);
-  res.status(201).json({ message: `Officer (${cleanId} - ${district}) saved successfully!` });
+  res.status(201).json({
+    message: `Officer (${cleanId} - ${cleanTehsil ? cleanTehsil + ', ' : ''}${district}) saved successfully!`
+  });
 });
 
-// Super Admin: Toggle Officer Active/Disabled
 app.patch('/api/admin/officers/:userId/toggle', requireAdminAuth, (req, res) => {
   if (req.adminUser.role !== 'superadmin') {
     return res.status(403).json({ error: 'Access denied.' });
@@ -336,28 +354,45 @@ app.patch('/api/admin/officers/:userId/toggle', requireAdminAuth, (req, res) => 
 // CIVIC ISSUES ENDPOINTS
 // ==========================================
 
-// 1. Fetch all active issues
 app.get('/api/issues', (req, res) => {
   runAutoPurge();
   res.json(issues);
 });
 
-// 2. Submit new issue (with Exact GPS, SLA Deadline & AI Duplicate Detection)
 app.post('/api/issues', async (req, res) => {
-  const { title, location, district, description, photo, lat, lng, forceDuplicate, citizenPhone } = req.body;
+  const { title, location, district, tehsil, description, photo, lat, lng, forceDuplicate, citizenPhone } = req.body;
 
   if (!title || !location || !description) {
     return res.status(400).json({ error: 'Title, location aur description zaroori hai.' });
   }
 
+  const spamError = isSpamOrGibberish(title, description);
+  if (spamError) {
+    return res.status(400).json({ error: spamError });
+  }
+
+  const cleanPhone = normalizePhone(citizenPhone);
+  const nowMs = Date.now();
+  const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+  if (cleanPhone) {
+    const recentCount = issues.filter(
+      i => i.citizenPhone === cleanPhone && i.createdAtMs && (nowMs - i.createdAtMs) < ONE_DAY_MS
+    ).length;
+    if (recentCount >= 10) {
+      return res.status(429).json({
+        error: 'Daily Limit Reached: Ek mobile number se 24 ghante mein max 10 complaints hi darj ki ja sakti hain. Kripya existing complaint ko Upvote karein.'
+      });
+    }
+  }
+
   const aiResult = await analyzeWithAI(title, description);
 
-  // AI Duplicate Guardrail (Same district + category within active issues)
   if (!forceDuplicate) {
     const duplicate = issues.find(existing =>
       existing.status !== 'Resolved' &&
+      existing.status !== 'Rejected (Fake)' &&
       existing.category === aiResult.category &&
-      existing.location.toLowerCase().includes((district || location).toLowerCase())
+      existing.location.toLowerCase().includes((tehsil || district || location).toLowerCase())
     );
     if (duplicate) {
       return res.status(409).json({
@@ -373,18 +408,18 @@ app.post('/api/issues', async (req, res) => {
     }
   }
 
-  const nowMs = Date.now();
   const slaDeadlineMs = nowMs + getSlaDurationMs(aiResult.priority);
 
   const newIssue = {
     id: getNextId(),
     title,
     district: district || 'Bhopal',
+    tehsil: (tehsil || '').trim(),
     location,
     lat: typeof lat === 'number' ? lat : null,
     lng: typeof lng === 'number' ? lng : null,
     description,
-    citizenPhone: normalizePhone(citizenPhone),
+    citizenPhone: cleanPhone,
     photo: photo || null,
     afterPhoto: null,
     resolutionNote: '',
@@ -411,7 +446,6 @@ app.post('/api/issues', async (req, res) => {
   res.status(201).json(newIssue);
 });
 
-// 3. Protected Admin Status Update (Requires After-Resolution Photo for 'Resolved')
 app.patch('/api/issues/:id/status', requireAdminAuth, (req, res) => {
   const id = Number(req.params.id);
   const { status, afterPhoto, resolutionNote } = req.body;
@@ -419,13 +453,20 @@ app.patch('/api/issues/:id/status', requireAdminAuth, (req, res) => {
   const issue = issues.find(item => item.id === id);
   if (!issue) return res.status(404).json({ error: 'Issue nahi mila.' });
 
-  // District Isolation Check
-  if (
-    req.adminUser.role === 'officer' &&
-    !issue.location.toLowerCase().includes(req.adminUser.district.toLowerCase()) &&
-    (issue.district || '').toLowerCase() !== req.adminUser.district.toLowerCase()
-  ) {
-    return res.status(403).json({ error: `Aap sirf ${req.adminUser.district} district ki complaints update kar sakte hain.` });
+  if (req.adminUser.role === 'officer') {
+    const distMatch =
+      issue.location.toLowerCase().includes(req.adminUser.district.toLowerCase()) ||
+      (issue.district || '').toLowerCase() === req.adminUser.district.toLowerCase();
+    const tehsilMatch =
+      !req.adminUser.tehsil ||
+      issue.location.toLowerCase().includes(req.adminUser.tehsil.toLowerCase()) ||
+      (issue.tehsil || '').toLowerCase() === req.adminUser.tehsil.toLowerCase();
+
+    if (!distMatch || !tehsilMatch) {
+      return res.status(403).json({
+        error: `Aap sirf ${req.adminUser.tehsil ? req.adminUser.tehsil + ', ' : ''}${req.adminUser.district} ki complaints update kar sakte hain.`
+      });
+    }
   }
 
   if (status === 'Resolved') {
@@ -434,6 +475,15 @@ app.patch('/api/issues/:id/status', requireAdminAuth, (req, res) => {
     }
     issue.afterPhoto = afterPhoto || issue.afterPhoto;
     issue.resolutionNote = resolutionNote || 'Verified & resolved by field team.';
+    issue.resolvedAtMs = Date.now();
+    issue.resolvedAt = new Date().toLocaleString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  } else if (status === 'Rejected (Fake)') {
+    issue.resolutionNote = resolutionNote || 'Rejected as fake/spam report by officer.';
     issue.resolvedAtMs = Date.now();
     issue.resolvedAt = new Date().toLocaleString('en-IN', {
       day: '2-digit',
@@ -451,7 +501,6 @@ app.patch('/api/issues/:id/status', requireAdminAuth, (req, res) => {
   res.json(issue);
 });
 
-// 4. Citizen Upvote + Auto Priority Boost
 app.patch('/api/issues/:id/upvote', (req, res) => {
   const id = Number(req.params.id);
   const issue = issues.find(item => item.id === id);
@@ -472,15 +521,10 @@ app.patch('/api/issues/:id/upvote', (req, res) => {
   res.json(issue);
 });
 
-// NOTE: Manual DELETE endpoint intentionally removed for zero-tampering accountability.
-// Resolved issues are automatically purged by AI Auto-Purge worker after grace period.
-
-// Dedicated Admin Portal Route
 app.get('/admin', (req, res) => {
   res.sendFile(path.join(FRONTEND_DIR, 'admin.html'));
 });
 
-// Public Citizen Portal Fallback
 app.use((req, res) => {
   res.sendFile(path.join(FRONTEND_DIR, 'index.html'));
 });

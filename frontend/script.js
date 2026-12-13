@@ -26,7 +26,6 @@ function showCitizenStage(stage) {
 
 const API_URL = '/api/issues';
 
-// All 55 Districts of Madhya Pradesh with Coordinates
 const MP_DISTRICTS = {
   "Agar Malwa": [23.7117, 76.0150], "Alirajpur": [22.3033, 74.3526], "Anuppur": [23.1027, 81.6908],
   "Ashoknagar": [24.5775, 77.7311], "Balaghat": [21.8129, 80.1838], "Barwani": [22.0355, 74.9006],
@@ -54,24 +53,24 @@ const issuesList = document.getElementById('issuesList');
 const statusFilter = document.getElementById('statusFilter');
 const districtFilter = document.getElementById('districtFilter');
 const searchInput = document.getElementById('searchInput');
+const myComplaintsOnly = document.getElementById('myComplaintsOnly');
 const districtSelect = document.getElementById('district');
 const serverStatusPill = document.getElementById('serverStatusPill');
 const serverStatusText = document.getElementById('serverStatusText');
 
-// Hide Officer Login & Bulk Export on Citizen Portal (without touching index.html)
 const officerModeBtn = document.getElementById('officerModeBtn');
 const exportControls = document.getElementById('exportControls');
 if (officerModeBtn) officerModeBtn.style.display = 'none';
 if (exportControls) exportControls.style.display = 'none';
 
 let issues = [];
+let visibleLimit = 15;
 let currentLang = 'en';
 let mpMap, markersLayer, categoryChart, districtChart;
-let detectedCoords = null; // Stores exact GPS lat/lng
+let detectedCoords = null;
 let compressedPhotoDataUrl = null;
 const upvotedIds = new Set(JSON.parse(localStorage.getItem('cp_upvoted_ids') || '[]'));
 
-// Populate All 55 MP Districts
 function populateDistricts() {
   Object.keys(MP_DISTRICTS).sort().forEach(dist => {
     districtSelect.innerHTML += `<option value="${dist}">${dist}</option>`;
@@ -79,7 +78,6 @@ function populateDistricts() {
   });
 }
 
-// Initialize Map with scrollWheelZoom disabled so page scrolling never gets stuck
 function initMap() {
   mpMap = L.map('mpMap', { scrollWheelZoom: false }).setView([23.4733, 77.9479], 6.4);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -112,44 +110,48 @@ function updateMapMarkers() {
   if (!markersLayer) return;
   markersLayer.clearLayers();
 
-  issues.forEach(issue => {
-    const [lat, lng] = getDeterministicCoords(issue);
-    const color = issue.status === 'Resolved'
-      ? '#10b981'
-      : issue.priority === 'High'
-        ? '#f43f5e'
-        : issue.priority === 'Medium'
-          ? '#f59e0b'
-          : '#38bdf8';
+  issues
+    .filter(issue => issue.status !== 'Rejected (Fake)')
+    .forEach(issue => {
+      const [lat, lng] = getDeterministicCoords(issue);
+      const color = issue.status === 'Resolved'
+        ? '#10b981'
+        : issue.priority === 'High'
+          ? '#f43f5e'
+          : issue.priority === 'Medium'
+            ? '#f59e0b'
+            : '#38bdf8';
 
-    L.circleMarker([lat, lng], {
-      radius: 9,
-      fillColor: color,
-      color: '#ffffff',
-      weight: 2,
-      fillOpacity: 0.9
-    })
-      .bindPopup(`
-        <div style="color:#0f172a; font-family:sans-serif; min-width:190px;">
-          <strong>CP-MP-${issue.id}: ${issue.title}</strong><br>
-          <span>📍 ${issue.location}</span><br>
-          <span>⚡ Priority: <b>${issue.priority}</b> | Status: <b>${issue.status}</b></span>
-        </div>
-      `)
-      .addTo(markersLayer);
-  });
+      L.circleMarker([lat, lng], {
+        radius: 9,
+        fillColor: color,
+        color: '#ffffff',
+        weight: 2,
+        fillOpacity: 0.9
+      })
+        .bindPopup(`
+          <div style="color:#0f172a; font-family:sans-serif; min-width:190px;">
+            <strong>CP-MP-${issue.id}: ${issue.title}</strong><br>
+            <span>📍 ${issue.location}</span><br>
+            <span>⚡ Priority: <b>${issue.priority}</b> | Status: <b>${issue.status}</b></span>
+          </div>
+        `)
+        .addTo(markersLayer);
+    });
 }
 
 function updateCharts() {
   const catCounts = {};
   const distCounts = {};
 
-  issues.forEach(i => {
-    const cat = i.category || 'General';
-    catCounts[cat] = (catCounts[cat] || 0) + 1;
-    const dist = i.district || extractDistrict(i.location);
-    distCounts[dist] = (distCounts[dist] || 0) + 1;
-  });
+  issues
+    .filter(i => i.status !== 'Rejected (Fake)')
+    .forEach(i => {
+      const cat = i.category || 'General';
+      catCounts[cat] = (catCounts[cat] || 0) + 1;
+      const dist = i.district || extractDistrict(i.location);
+      distCounts[dist] = (distCounts[dist] || 0) + 1;
+    });
 
   const catCtx = document.getElementById('categoryChart');
   if (categoryChart) categoryChart.destroy();
@@ -164,6 +166,7 @@ function updateCharts() {
       }]
     },
     options: {
+      animation: false,
       responsive: true,
       maintainAspectRatio: false,
       plugins: { legend: { labels: { color: '#cbd5e1' } } }
@@ -185,6 +188,7 @@ function updateCharts() {
       }]
     },
     options: {
+      animation: false,
       responsive: true,
       maintainAspectRatio: false,
       scales: {
@@ -196,7 +200,6 @@ function updateCharts() {
   });
 }
 
-// Fetch Issues + Live Auto-Sync
 async function fetchIssues() {
   try {
     const response = await fetch(API_URL);
@@ -214,14 +217,20 @@ async function fetchIssues() {
 }
 
 function updateStats() {
-  document.getElementById('totalCount').textContent = issues.length;
-  document.getElementById('highCount').textContent = issues.filter(i => i.priority === 'High').length;
-  document.getElementById('pendingCount').textContent = issues.filter(i => i.status === 'Pending').length;
-  document.getElementById('resolvedCount').textContent = issues.filter(i => i.status === 'Resolved').length;
+  const validIssues = issues.filter(i => i.status !== 'Rejected (Fake)');
+  document.getElementById('totalCount').textContent = validIssues.length;
+  document.getElementById('highCount').textContent = validIssues.filter(i => i.priority === 'High').length;
+  document.getElementById('pendingCount').textContent = validIssues.filter(i => i.status === 'Pending').length;
+  document.getElementById('resolvedCount').textContent = validIssues.filter(i => i.status === 'Resolved').length;
 }
 
 function formatSlaText(issue) {
-  if (issue.status === 'Resolved') return `<span style="color:#10b981; font-weight:700;">✓ Resolved (${issue.resolvedAt || ''})</span>`;
+  if (issue.status === 'Rejected (Fake)') {
+    return `<span style="color:#f43f5e; font-weight:700;">🚫 Rejected as Fake/Spam</span>`;
+  }
+  if (issue.status === 'Resolved') {
+    return `<span style="color:#10b981; font-weight:700;">✓ Resolved (${issue.resolvedAt || ''})</span>`;
+  }
   if (!issue.slaDeadlineMs) return '';
   const diff = issue.slaDeadlineMs - Date.now();
   if (diff <= 0) {
@@ -232,15 +241,23 @@ function formatSlaText(issue) {
   return `<span style="color:#38bdf8; font-size:0.78rem;">⏱ SLA: ${hrs}h ${mins}m left</span>`;
 }
 
+window.loadMoreIssues = function () {
+  visibleLimit += 15;
+  renderIssues();
+};
+
 function renderIssues() {
   updateStats();
 
   const selectedStatus = statusFilter.value;
   const selectedDistrict = districtFilter.value;
   const query = searchInput.value.trim().toLowerCase();
+  const onlyMine = myComplaintsOnly && myComplaintsOnly.checked;
+  const myPhone = citizenSession ? citizenSession.phone : '';
 
   const filteredIssues = issues
-    .filter(issue => selectedStatus === 'All' || issue.status === selectedStatus)
+    .filter(issue => !onlyMine || (myPhone && issue.citizenPhone === myPhone))
+    .filter(issue => selectedStatus === 'All' ? issue.status !== 'Rejected (Fake)' || onlyMine : issue.status === selectedStatus)
     .filter(issue => selectedDistrict === 'All' || issue.location.toLowerCase().includes(selectedDistrict.toLowerCase()))
     .filter(issue =>
       !query ||
@@ -251,15 +268,19 @@ function renderIssues() {
     .sort((a, b) => b.priorityScore - a.priorityScore);
 
   if (filteredIssues.length === 0) {
-    issuesList.innerHTML = `<p class="empty-msg">Is filter mein koi complaint nahi hai.</p>`;
+    issuesList.innerHTML = `<p class="empty-msg">${onlyMine ? 'Aapke mobile number se abhi koi complaint darj nahi hai.' : 'Is filter mein koi complaint nahi hai.'}</p>`;
     return;
   }
 
-  issuesList.innerHTML = filteredIssues
+  const paginated = filteredIssues.slice(0, visibleLimit);
+  const remaining = filteredIssues.length - paginated.length;
+
+  issuesList.innerHTML = paginated
     .map(issue => {
       const alreadyVoted = upvotedIds.has(issue.id);
+      const isFake = issue.status === 'Rejected (Fake)';
       return `
-      <div class="issue-card priority-${issue.priority.toLowerCase()}">
+      <div class="issue-card priority-${issue.priority.toLowerCase()}" style="${isFake ? 'opacity:0.72; border:1px solid #f43f5e;' : ''}">
         <div class="issue-top">
           <span class="issue-title">
             <span class="track-id-tag">CP-MP-${issue.id}</span>${issue.title}
@@ -292,22 +313,27 @@ function renderIssues() {
             ${formatSlaText(issue)}
           </div>
           <div class="footer-actions">
-            <button class="upvote-btn" ${alreadyVoted ? 'disabled style="opacity:0.6; cursor:not-allowed;" title="Already upvoted"' : ''} onclick="upvoteIssue(${issue.id})">
+            <button class="upvote-btn" ${alreadyVoted || isFake ? 'disabled style="opacity:0.6; cursor:not-allowed;"' : ''} onclick="upvoteIssue(${issue.id})">
               ${alreadyVoted ? '✓ Voted' : '▲'} ${issue.upvotes || 0}
             </button>
             <button type="button" class="nav-action-btn" onclick="downloadCitizenReceipt(${issue.id})" title="Download Official Proof PDF">
               📄 Receipt PDF
             </button>
-            <span class="status-pill">Status: ${issue.status}</span>
+            <span class="status-pill" style="${isFake ? 'color:#fda4af; border-color:#f43f5e;' : ''}">Status: ${issue.status}</span>
           </div>
         </div>
       </div>
     `;
     })
-    .join('');
+    .join('') + (remaining > 0 ? `
+      <div style="text-align:center; margin-top:16px;">
+        <button type="button" class="btn-secondary" onclick="loadMoreIssues()">
+          ↓ Load More (${remaining} more complaints)
+        </button>
+      </div>
+    ` : '');
 }
 
-// 1-Device-1-Upvote Lock
 window.upvoteIssue = async function (id) {
   if (upvotedIds.has(id)) {
     return alert('Aap is complaint ko pehle hi upvote kar chuke hain.');
@@ -322,7 +348,6 @@ window.upvoteIssue = async function (id) {
   }
 };
 
-// Citizen Official Receipt / Resolution Certificate PDF Generator
 window.downloadCitizenReceipt = function (id) {
   const issue = issues.find(i => i.id === id);
   if (!issue) return;
@@ -356,11 +381,11 @@ window.downloadCitizenReceipt = function (id) {
         <table>
           <tr><td class="label">Tracking ID</td><td><strong>CP-MP-${issue.id}</strong></td></tr>
           <tr><td class="label">Issue Title</td><td>${issue.title}</td></tr>
-          <tr><td class="label">District & Location</td><td>${issue.location}</td></tr>
+          <tr><td class="label">District, Tehsil & Location</td><td>${issue.location}</td></tr>
           <tr><td class="label">AI Category</td><td>${issue.category}</td></tr>
           <tr><td class="label">Assigned Department</td><td>${issue.department}</td></tr>
           <tr><td class="label">AI Severity & Score</td><td>${issue.priority} (${issue.priorityScore}/100)</td></tr>
-          <tr><td class="label">Current Status</td><td><strong>${issue.status}</strong> ${issue.resolvedAt ? `(Resolved on ${issue.resolvedAt})` : ''}</td></tr>
+          <tr><td class="label">Current Status</td><td><strong>${issue.status}</strong> ${issue.resolvedAt ? `(${issue.resolvedAt})` : ''}</td></tr>
           <tr><td class="label">Reported Date & Time</td><td>${issue.createdAt}</td></tr>
           <tr><td class="label">Description</td><td>${issue.description}</td></tr>
         </table>
@@ -378,7 +403,6 @@ window.downloadCitizenReceipt = function (id) {
   win.print();
 };
 
-// Voice-to-Text Reporting
 const voiceBtn = document.getElementById('voiceBtn');
 const descInput = document.getElementById('description');
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -412,7 +436,6 @@ if (voiceBtn && SpeechRecognition) {
   voiceBtn.style.display = 'none';
 }
 
-// Exact GPS Auto-Detect
 document.getElementById('gpsBtn').addEventListener('click', () => {
   const gpsBtn = document.getElementById('gpsBtn');
   if (!navigator.geolocation) return alert('GPS is browser mein supported nahi hai.');
@@ -429,6 +452,10 @@ document.getElementById('gpsBtn').addEventListener('click', () => {
         const city = addr.city || addr.state_district || addr.county || '';
 
         document.getElementById('location').value = area;
+        const tehsilInput = document.getElementById('tehsil');
+        if (tehsilInput && (addr.county || addr.subdistrict || addr.town)) {
+          tehsilInput.value = addr.county || addr.subdistrict || addr.town;
+        }
         for (const dist of Object.keys(MP_DISTRICTS)) {
           if (city.toLowerCase().includes(dist.toLowerCase())) {
             districtSelect.value = dist;
@@ -448,7 +475,6 @@ document.getElementById('gpsBtn').addEventListener('click', () => {
   );
 });
 
-// Auto Image Compression (Fast upload on slow networks)
 function compressImageFile(file) {
   return new Promise((resolve) => {
     const reader = new FileReader();
@@ -456,13 +482,13 @@ function compressImageFile(file) {
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement('canvas');
-        const MAX_W = 900;
+        const MAX_W = 640;
         const scale = img.width > MAX_W ? MAX_W / img.width : 1;
         canvas.width = img.width * scale;
         canvas.height = img.height * scale;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.72));
+        resolve(canvas.toDataURL('image/jpeg', 0.6));
       };
       img.src = ev.target.result;
     };
@@ -492,14 +518,14 @@ photoInput.addEventListener('change', async (e) => {
   setTimeout(() => { scanBadge.textContent = '✓ Photo Optimized for AI Analysis'; }, 1200);
 });
 
-// Form Submit with Duplicate Check & Instant Receipt Prompt
 issueForm.addEventListener('submit', async function (e) {
   e.preventDefault();
 
   const title = document.getElementById('title').value.trim();
   const district = districtSelect.value;
+  const tehsil = document.getElementById('tehsil').value.trim();
   const area = document.getElementById('location').value.trim();
-  const fullLocation = district ? `${area}, ${district}, MP` : area;
+  const fullLocation = [area, tehsil, district, 'MP'].filter(Boolean).join(', ');
   const description = document.getElementById('description').value.trim();
 
   const submitPayload = async (forceDuplicate = false) => {
@@ -509,6 +535,7 @@ issueForm.addEventListener('submit', async function (e) {
       body: JSON.stringify({
         title,
         district,
+        tehsil,
         location: fullLocation,
         description,
         citizenPhone: citizenSession ? citizenSession.phone : '',
@@ -532,7 +559,11 @@ issueForm.addEventListener('submit', async function (e) {
       }
     }
 
-    const created = await res.json();
+    const data = await res.json();
+    if (!res.ok) {
+      return alert(data.error || 'Complaint submit nahi hui.');
+    }
+
     issueForm.reset();
     compressedPhotoDataUrl = null;
     detectedCoords = null;
@@ -540,8 +571,8 @@ issueForm.addEventListener('submit', async function (e) {
     uploadPlaceholder.style.display = 'flex';
     await fetchIssues();
 
-    if (confirm(`Complaint Successfully Submitted!\nAapki Tracking ID: CP-MP-${created.id}\n\nKya aap abhi apni Official Receipt PDF download karna chahte hain?`)) {
-      downloadCitizenReceipt(created.id);
+    if (confirm(`Complaint Successfully Submitted!\nAapki Tracking ID: CP-MP-${data.id}\n\nKya aap abhi apni Official Receipt PDF download karna chahte hain?`)) {
+      downloadCitizenReceipt(data.id);
     }
   };
 
@@ -552,7 +583,6 @@ issueForm.addEventListener('submit', async function (e) {
   }
 });
 
-// Track Complaint Logic with Receipt PDF
 document.getElementById('trackBtn').addEventListener('click', () => {
   const q = document.getElementById('trackInput').value.trim().toLowerCase();
   const resultBox = document.getElementById('trackResult');
@@ -579,12 +609,16 @@ document.getElementById('trackBtn').addEventListener('click', () => {
         <strong>CP-MP-${found.id} — ${found.title} (${found.location})</strong>
         <button type="button" class="nav-action-btn" onclick="downloadCitizenReceipt(${found.id})">📄 Download Official Receipt PDF</button>
       </div>
-      <div class="timeline">
-        <div class="timeline-step done">1. Reported ✓</div>
-        <div class="timeline-step ${step2 ? 'done' : ''}">2. AI Verified (${found.priority}) ✓</div>
-        <div class="timeline-step ${step3 ? 'done' : ''}">3. Dept Assigned (${found.department}) ${step3 ? '✓' : ''}</div>
-        <div class="timeline-step ${step4 ? 'done' : ''}">4. Resolved ${step4 ? '✓' : ''}</div>
-      </div>
+      ${found.status === 'Rejected (Fake)' ? `
+        <p style="color:#fda4af; margin-top:10px;">🚫 <strong>Rejected by Officer:</strong> ${found.resolutionNote || 'Marked as fake/spam report.'}</p>
+      ` : `
+        <div class="timeline">
+          <div class="timeline-step done">1. Reported ✓</div>
+          <div class="timeline-step ${step2 ? 'done' : ''}">2. AI Verified (${found.priority}) ✓</div>
+          <div class="timeline-step ${step3 ? 'done' : ''}">3. Dept Assigned (${found.department}) ${step3 ? '✓' : ''}</div>
+          <div class="timeline-step ${step4 ? 'done' : ''}">4. Resolved ${step4 ? '✓' : ''}</div>
+        </div>
+      `}
       ${found.status === 'Resolved' && found.afterPhoto ? `
         <div style="margin-top:12px;">
           <small style="color:#34d399; font-weight:700;">✓ Officer Resolution Proof Photo:</small><br>
@@ -595,7 +629,6 @@ document.getElementById('trackBtn').addEventListener('click', () => {
   `;
 });
 
-// Hindi / English Toggle (Includes Page 1, Page 2 & Citizen App)
 const translations = {
   en: {
     p1Title: 'CivicPulse AI — Madhya Pradesh',
@@ -612,7 +645,7 @@ const translations = {
     gStep1Title: 'Quick Mobile + OTP Login',
     gStep1Desc: 'Enter your 10-digit mobile number below and verify with a 6-digit OTP for instant, secure access.',
     gStep2Title: 'Snap, Pin & Describe',
-    gStep2Desc: 'Select your MP district, pin your exact GPS location, upload a photo, and describe the issue in Hindi or English.',
+    gStep2Desc: 'Select your MP district & tehsil, pin your exact GPS location, upload a photo, and describe the issue in Hindi or English.',
     gStep3Title: 'Instant AI Severity & Routing',
     gStep3Desc: 'Our AI engine scores urgency and routes your complaint straight to Municipal, PWD, PHE, or Electricity.',
     gStep4Title: 'Live MP Map Tracking & Proof',
@@ -624,6 +657,7 @@ const translations = {
     lblEnterOtp: 'Enter 6-Digit OTP',
     btnVerifyOtp: '✓ Verify & Open Citizen Site',
     btnLogout: '🚪 Logout',
+    chkMyComplaints: 'My Complaints Only',
     tagline: 'Madhya Pradesh Civic Command Center',
     navHome: 'Home',
     navReport: 'Report & Queue',
@@ -636,7 +670,7 @@ const translations = {
     heroBtn1: 'Report an Issue Now',
     heroBtn2: 'Explore MP Live Map',
     step1Title: 'Snap & Pin Location',
-    step1Desc: 'Photo upload karein aur All-MP district select karein ya GPS auto-detect use karein.',
+    step1Desc: 'Photo upload karein aur All-MP district & tehsil select karein ya GPS auto-detect use karein.',
     step2Title: 'AI Priority Triage',
     step2Desc: 'System issue ko analyze karke High/Medium/Low priority aur exact MP department tag karta hai.',
     step3Title: 'Live Tracking & Action',
@@ -648,7 +682,8 @@ const translations = {
     formHeading: 'Report a Civic Issue',
     lblTitle: 'Issue Title',
     lblDistrict: 'District (Madhya Pradesh)',
-    lblLocation: 'Area / Ward / Landmark',
+    lblTehsil: 'Tehsil / Block',
+    lblLocation: 'Area / Village / Ward / Landmark',
     lblDesc: 'Description',
     lblPhoto: 'Upload Photo (Optional)',
     submitBtn: 'Submit Issue to Command Center',
@@ -678,7 +713,7 @@ const translations = {
     gStep1Title: 'मोबाइल + OTP से तुरंत लॉगिन',
     gStep1Desc: 'नीचे अपना 10-अंकों का मोबाइल नंबर डालें और 6-अंकों के OTP से सुरक्षित प्रवेश करें।',
     gStep2Title: 'फोटो, GPS लोकेशन और विवरण दें',
-    gStep2Desc: 'अपना म.प्र. जिला चुनें, GPS लोकेशन पिन करें, फोटो अपलोड करें और हिंदी या अंग्रेजी में शिकायत लिखें।',
+    gStep2Desc: 'अपना म.प्र. जिला व तहसील चुनें, GPS लोकेशन पिन करें, फोटो अपलोड करें और शिकायत लिखें।',
     gStep3Title: 'AI द्वारा तुरंत विभाग आवंटन',
     gStep3Desc: 'हमारा AI तुरंत गंभीरता जांचता है और शिकायत सीधे नगर निगम, PWD, PHE या विद्युत विभाग को भेजता है।',
     gStep4Title: 'लाइव ट्रैकिंग, रसीद और समाधान प्रमाण',
@@ -690,6 +725,7 @@ const translations = {
     lblEnterOtp: '6-अंकों का OTP दर्ज करें',
     btnVerifyOtp: '✓ सत्यापित करें और साइट खोलें',
     btnLogout: '🚪 लॉगआउट',
+    chkMyComplaints: 'केवल मेरी शिकायतें',
     tagline: 'मध्य प्रदेश स्मार्ट सिविक कमांड सेंटर',
     navHome: 'होम',
     navReport: 'शिकायत दर्ज करें',
@@ -702,7 +738,7 @@ const translations = {
     heroBtn1: 'अभी शिकायत दर्ज करें',
     heroBtn2: 'एमपी लाइव मैप देखें',
     step1Title: 'फोटो और लोकेशन चुनें',
-    step1Desc: 'फोटो अपलोड करें और अपना जिला चुनें या GPS लोकेशन का उपयोग करें।',
+    step1Desc: 'फोटो अपलोड करें और अपना जिला व तहसील चुनें या GPS लोकेशन का उपयोग करें।',
     step2Title: 'AI प्राथमिकता निर्धारण',
     step2Desc: 'सिस्टम समस्या का विश्लेषण कर High/Medium/Low प्राथमिकता और सही विभाग तय करता है।',
     step3Title: 'लाइव ट्रैकिंग और कार्रवाई',
@@ -714,7 +750,8 @@ const translations = {
     formHeading: 'नागरिक समस्या दर्ज करें',
     lblTitle: 'समस्या का शीर्षक',
     lblDistrict: 'जिला (मध्य प्रदेश)',
-    lblLocation: 'क्षेत्र / वार्ड / लैंडमार्क',
+    lblTehsil: 'तहसील / ब्लॉक',
+    lblLocation: 'क्षेत्र / ग्राम / वार्ड / लैंडमार्क',
     lblDesc: 'विवरण',
     lblPhoto: 'फोटो अपलोड करें (वैकल्पिक)',
     submitBtn: 'कमांड सेंटर को शिकायत भेजें',
@@ -754,7 +791,6 @@ document.querySelectorAll('.lang-switch-btn').forEach(btn => {
   });
 });
 
-// Wire Up Page 1 -> Page 2 -> Page 3 Navigation & OTP Auth
 document.addEventListener('DOMContentLoaded', () => {
   if (citizenSession && citizenSession.token) {
     showCitizenStage(3);
@@ -828,12 +864,14 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-statusFilter.addEventListener('change', renderIssues);
-districtFilter.addEventListener('change', renderIssues);
-searchInput.addEventListener('input', renderIssues);
+statusFilter.addEventListener('change', () => { visibleLimit = 15; renderIssues(); });
+districtFilter.addEventListener('change', () => { visibleLimit = 15; renderIssues(); });
+searchInput.addEventListener('input', () => { visibleLimit = 15; renderIssues(); });
+if (myComplaintsOnly) myComplaintsOnly.addEventListener('change', () => { visibleLimit = 15; renderIssues(); });
 
-// Boot & 15-Second Silent Auto-Sync
 populateDistricts();
 initMap();
 fetchIssues();
-setInterval(fetchIssues, 15000);
+setInterval(() => {
+  if (!document.hidden) fetchIssues();
+}, 60000);

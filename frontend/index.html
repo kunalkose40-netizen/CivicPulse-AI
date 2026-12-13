@@ -205,7 +205,7 @@
         <div class="guide-step-card">
           <span class="step-tag">STEP 02</span>
           <h4 style="margin:8px 0 6px 0;" data-i18n="gStep2Title">Snap, Pin & Describe</h4>
-          <p style="color:#94a3b8; font-size:0.82rem; margin:0;" data-i18n="gStep2Desc">Choose your MP district, pin GPS location, upload a photo, and describe the issue in Hindi/English.</p>
+          <p style="color:#94a3b8; font-size:0.82rem; margin:0;" data-i18n="gStep2Desc">Choose your MP district & tehsil, pin GPS location, upload a photo, and describe the issue.</p>
         </div>
         <div class="guide-step-card">
           <span class="step-tag">STEP 03</span>
@@ -302,7 +302,7 @@
         <div class="workflow-card">
           <span class="step-num">01</span>
           <h3 data-i18n="step1Title">Snap & Pin Location</h3>
-          <p data-i18n="step1Desc">Photo upload karein aur All-MP district select karein ya GPS auto-detect use karein.</p>
+          <p data-i18n="step1Desc">Photo upload karein aur All-MP district & tehsil select karein ya GPS auto-detect use karein.</p>
         </div>
         <div class="workflow-card">
           <span class="step-num">02</span>
@@ -346,7 +346,7 @@
         <form id="issueForm">
           <div class="form-group">
             <label for="title" data-i18n="lblTitle">Issue Title</label>
-            <input type="text" id="title" placeholder="e.g., Large pothole near MP Nagar" required>
+            <input type="text" id="title" placeholder="e.g., Large pothole near Bus Stand" required>
           </div>
 
           <div class="form-row">
@@ -357,9 +357,14 @@
               </select>
             </div>
             <div class="form-group">
-              <label for="location" data-i18n="lblLocation">Area / Ward / Landmark</label>
-              <input type="text" id="location" placeholder="e.g., Zone 2, Patel Nagar" required>
+              <label for="tehsil" data-i18n="lblTehsil">Tehsil / Block</label>
+              <input type="text" id="tehsil" placeholder="e.g., Athner, Multai, Phanda..." required>
             </div>
+          </div>
+
+          <div class="form-group">
+            <label for="location" data-i18n="lblLocation">Area / Village / Ward / Landmark</label>
+            <input type="text" id="location" placeholder="e.g., Ward 4, Main Market Road" required>
           </div>
 
           <button type="button" class="gps-btn" id="gpsBtn">
@@ -404,7 +409,7 @@
         </div>
 
         <div class="filter-bar">
-          <input type="text" id="searchInput" placeholder="Search title, area, or ID (e.g. #101)...">
+          <input type="text" id="searchInput" placeholder="Search title, tehsil, area, or ID...">
           <select id="districtFilter">
             <option value="All">All MP Districts</option>
           </select>
@@ -413,7 +418,12 @@
             <option value="Pending">Pending</option>
             <option value="In Progress">In Progress</option>
             <option value="Resolved">Resolved</option>
+            <option value="Rejected (Fake)">Rejected (Fake)</option>
           </select>
+          <label style="display:flex; align-items:center; gap:6px; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); padding:8px 12px; border-radius:10px; cursor:pointer; font-size:0.85rem; color:#38bdf8; white-space:nowrap;">
+            <input type="checkbox" id="myComplaintsOnly" style="width:auto; margin:0; accent-color:#38bdf8;">
+            <span data-i18n="chkMyComplaints">My Complaints Only</span>
+          </label>
         </div>
 
         <div id="issuesList" class="issues-list">

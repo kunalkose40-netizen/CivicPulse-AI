@@ -26,18 +26,15 @@ let currentAdminLang = localStorage.getItem('cp_admin_lang') || 'en';
 let allIssues = [];
 let adminMap, adminMarkersLayer, activeRouteLine, officerStartMarker;
 
-// ==========================================
-// BILINGUAL HINDI / ENGLISH DICTIONARY (ADMIN)
-// ==========================================
 const adminTranslations = {
   en: {
     btnBackHome: '← Back to Portal Home',
     admGuideTitle: 'Department & Officer Command Center Guide',
-    admGuideSub: 'Authorized Madhya Pradesh municipal and district officials can manage assigned civic grievances, monitor 48-hour SLA deadlines, and upload verified resolution proofs.',
+    admGuideSub: 'Authorized Madhya Pradesh municipal, district, and tehsil/block officials can manage assigned civic grievances, monitor 48-hour SLA deadlines, and upload verified resolution proofs.',
     aStep1Title: 'Department Sign-In',
-    aStep1Desc: 'Log in using your official Officer ID and Password assigned by the State Super Admin.',
-    aStep2Title: 'District & AI Priority Triage',
-    aStep2Desc: 'View incoming grievances filtered by your MP district, ranked by AI urgency and citizen upvotes.',
+    aStep1Desc: 'Log in using your official District or Tehsil/Block Officer ID and Password assigned by the State Super Admin.',
+    aStep2Title: 'District / Tehsil & AI Triage',
+    aStep2Desc: 'View incoming grievances filtered by your assigned MP district or tehsil/block, ranked by AI urgency.',
     aStep3Title: 'SLA Alerts & Blue Route',
     aStep3Desc: 'Track SLA deadlines, spot overdue red alerts, and launch Blue Route Navigation to exact field coordinates.',
     aStep4Title: 'Photo-Verified Closure',
@@ -49,14 +46,14 @@ const adminTranslations = {
     lblCreatePin: '6-Digit Master Recovery PIN (Password bhulne par kaam aayega)',
     btnCreateAdmin: 'Create Super Admin & Continue',
     loginHeading: 'Officer & Admin Login',
-    loginSub: 'Authorized MP State Super Admin ya District Officer credentials enter karein.',
+    loginSub: 'Authorized MP State Super Admin, District Officer ya Tehsil/Block Officer credentials enter karein.',
     lblUserId: 'User ID',
     lblPassword: 'Password',
     btnLogin: 'Secure Login to Command Center',
     linkForgot: 'Forgot Password?',
     txtBlocked: 'MP Govt. Official Access Only',
     recHeading: 'Password Recovery',
-    recSub: 'District Officer: Apne State Super Admin se naya password reset karwayein. State Super Admin: Apna User ID aur 6-digit Master Recovery PIN daal kar turant password reset karein:',
+    recSub: 'District / Block Officer: Apne State Super Admin se naya password reset karwayein. State Super Admin: Apna User ID aur 6-digit Master Recovery PIN daal kar turant password reset karein:',
     lblSuperId: 'Super Admin User ID',
     lblRecPin: '6-Digit Master Recovery PIN',
     lblNewPass: 'New Password',
@@ -67,9 +64,10 @@ const adminTranslations = {
     statOverdue: 'SLA Overdue / High',
     statPending: 'Pending / In Progress',
     statResolved: 'Resolved (Auto-Purge Active)',
-    offMgrHeading: 'State Super Admin — District Officer Manager',
-    offMgrBadge: 'Create / Reset District IDs',
+    offMgrHeading: 'State Super Admin — District & Tehsil/Block Officer Manager',
+    offMgrBadge: 'Create / Reset District & Block IDs',
     lblDistrict: 'District (MP)',
+    lblOffTehsil: 'Tehsil / Block (Optional)',
     lblOffName: 'Officer Name',
     lblOffId: 'Officer User ID',
     lblOffPass: 'Set / Reset Password',
@@ -91,11 +89,11 @@ const adminTranslations = {
   hi: {
     btnBackHome: '← मुख्य पोर्टल पर वापस जाएं',
     admGuideTitle: 'विभागीय एवं अधिकारी कमांड सेंटर मार्गदर्शिका',
-    admGuideSub: 'अधिकृत मध्य प्रदेश नगर निगम एवं जिला अधिकारी आवंटित शिकायतों का निस्तारण, 48-घंटे की SLA निगरानी और सत्यापित समाधान प्रमाण अपलोड कर सकते हैं।',
+    admGuideSub: 'अधिकृत मध्य प्रदेश नगर निगम, जिला एवं तहसील/ब्लॉक अधिकारी आवंटित शिकायतों का निस्तारण, 48-घंटे की SLA निगरानी और सत्यापित समाधान प्रमाण अपलोड कर सकते हैं।',
     aStep1Title: 'विभागीय लॉगिन',
-    aStep1Desc: 'स्टेट सुपर एडमिन द्वारा दी गई अपनी आधिकारिक अधिकारी ID और पासवर्ड से लॉगिन करें।',
-    aStep2Title: 'जिला और AI प्राथमिकता जांच',
-    aStep2Desc: 'अपने म.प्र. जिले की शिकायतें देखें, जिन्हें AI गंभीरता और नागरिक वोटों के आधार पर स्वतः क्रमबद्ध करता है।',
+    aStep1Desc: 'स्टेट सुपर एडमिन द्वारा दी गई अपनी जिला या तहसील/ब्लॉक अधिकारी ID और पासवर्ड से लॉगिन करें।',
+    aStep2Title: 'जिला / तहसील और AI जांच',
+    aStep2Desc: 'अपने म.प्र. जिले या तहसील/ब्लॉक की शिकायतें देखें, जिन्हें AI गंभीरता के आधार पर स्वतः क्रमबद्ध करता है।',
     aStep3Title: 'SLA अलर्ट और ब्लू रूट नेविगेशन',
     aStep3Desc: '48-घंटे की SLA समय-सीमा ट्रैक करें, ओवरड्यू अलर्ट देखें और ब्लू रूट नेविगेशन से सीधे कार्यस्थल तक पहुंचें।',
     aStep4Title: 'फोटो प्रमाण के साथ निस्तारण',
@@ -107,14 +105,14 @@ const adminTranslations = {
     lblCreatePin: '6-अंकों का मास्टर रिकवरी PIN (पासवर्ड भूलने पर काम आएगा)',
     btnCreateAdmin: 'सुपर एडमिन बनाएं और आगे बढ़ें',
     loginHeading: 'अधिकारी एवं एडमिन लॉगिन',
-    loginSub: 'अधिकृत एमपी स्टेट सुपर एडमिन या जिला अधिकारी की यूजर ID और पासवर्ड दर्ज करें।',
+    loginSub: 'अधिकृत एमपी स्टेट सुपर एडमिन, जिला अधिकारी या तहसील/ब्लॉक अधिकारी की ID और पासवर्ड दर्ज करें।',
     lblUserId: 'यूजर ID',
     lblPassword: 'पासवर्ड',
     btnLogin: 'कमांड सेंटर में सुरक्षित लॉगिन करें',
     linkForgot: 'पासवर्ड भूल गए?',
     txtBlocked: 'केवल म.प्र. शासकीय अधिकारियों के लिए',
     recHeading: 'पासवर्ड रिकवरी',
-    recSub: 'जिला अधिकारी: अपने स्टेट सुपर एडमिन से नया पासवर्ड रीसेट करवाएं। स्टेट सुपर एडमिन: अपनी यूजर ID और 6-अंकों का मास्टर रिकवरी PIN डालकर तुरंत पासवर्ड रीसेट करें:',
+    recSub: 'जिला / ब्लॉक अधिकारी: अपने स्टेट सुपर एडमिन से नया पासवर्ड रीसेट करवाएं। स्टेट सुपर एडमिन: अपनी यूजर ID और 6-अंकों का मास्टर रिकवरी PIN डालकर तुरंत पासवर्ड रीसेट करें:',
     lblSuperId: 'सुपर एडमिन यूजर ID',
     lblRecPin: '6-अंकों का मास्टर रिकवरी PIN',
     lblNewPass: 'नया पासवर्ड',
@@ -125,9 +123,10 @@ const adminTranslations = {
     statOverdue: 'समय-सीमा पार / उच्च',
     statPending: 'लंबित / प्रगति पर',
     statResolved: 'समाधान हो चुका (ऑटो-पर्ज सक्रिय)',
-    offMgrHeading: 'स्टेट सुपर एडमिन — जिला अधिकारी प्रबंधन',
-    offMgrBadge: 'जिला ID बनाएं / रीसेट करें',
+    offMgrHeading: 'स्टेट सुपर एडमिन — जिला एवं तहसील/ब्लॉक अधिकारी प्रबंधन',
+    offMgrBadge: 'जिला व ब्लॉक ID बनाएं / रीसेट करें',
     lblDistrict: 'जिला (मध्य प्रदेश)',
+    lblOffTehsil: 'तहसील / ब्लॉक (वैकल्पिक)',
     lblOffName: 'अधिकारी का नाम',
     lblOffId: 'अधिकारी यूजर ID',
     lblOffPass: 'पासवर्ड सेट / रीसेट करें',
@@ -181,7 +180,6 @@ function authHeaders() {
   };
 }
 
-// Check Backend Setup Status
 async function initAuthGate() {
   applyAdminLanguage();
   if (adminToken && adminUser) {
@@ -200,7 +198,6 @@ async function initAuthGate() {
   }
 }
 
-// First-Time Super Admin Setup Submit
 document.getElementById('setupForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const userId = document.getElementById('setupUserId').value.trim();
@@ -220,7 +217,6 @@ document.getElementById('setupForm').addEventListener('submit', async (e) => {
   loginBox.style.display = 'block';
 });
 
-// Admin / Officer Login Submit
 document.getElementById('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const userId = document.getElementById('loginUserId').value.trim();
@@ -244,7 +240,6 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
   bootAdminDashboard();
 });
 
-// Forgot Password Navigation & Recovery
 document.getElementById('showForgotBtn').addEventListener('click', () => {
   loginBox.style.display = 'none';
   forgotBox.style.display = 'block';
@@ -273,18 +268,20 @@ document.getElementById('recoverForm').addEventListener('submit', async (e) => {
   loginBox.style.display = 'block';
 });
 
-// Logout
 document.getElementById('adminLogoutBtn').addEventListener('click', () => {
   localStorage.removeItem('cp_admin_token');
   localStorage.removeItem('cp_admin_user');
   window.location.reload();
 });
 
-// Boot Admin Dashboard
 function bootAdminDashboard() {
   applyAdminLanguage();
-  document.getElementById('adminRoleTag').textContent =
-    `${adminUser.name} (${adminUser.role === 'superadmin' ? 'State Super Admin — All 55 MP Districts' : `District: ${adminUser.district}`})`;
+  const scopeLabel = adminUser.role === 'superadmin'
+    ? 'State Super Admin — All 55 MP Districts'
+    : adminUser.tehsil
+      ? `Tehsil/Block: ${adminUser.tehsil}, ${adminUser.district}`
+      : `District: ${adminUser.district} (All Blocks)`;
+  document.getElementById('adminRoleTag').textContent = `${adminUser.name} (${scopeLabel})`;
 
   const distFilter = document.getElementById('admDistrictFilter');
   const offDistrict = document.getElementById('offDistrict');
@@ -309,24 +306,25 @@ function bootAdminDashboard() {
   adminMarkersLayer = L.layerGroup().addTo(adminMap);
 
   fetchAdminIssues();
-  setInterval(fetchAdminIssues, 15000);
+  setInterval(() => {
+    if (!document.hidden) fetchAdminIssues();
+  }, 60000);
 }
 
-// Super Admin: Officer Manager
 async function loadOfficers() {
   const res = await fetch('/api/admin/officers', { headers: authHeaders() });
   if (!res.ok) return;
   const list = await res.json();
   const wrap = document.getElementById('officersTableWrap');
   if (!list.length) {
-    wrap.innerHTML = `<p style="color:#94a3b8; font-size:0.85rem;">Abhi koi District Officer create nahi kiya gaya hai. Upar form se banayein.</p>`;
+    wrap.innerHTML = `<p style="color:#94a3b8; font-size:0.85rem;">Abhi koi District ya Block Officer create nahi kiya gaya hai. Upar form se banayein.</p>`;
     return;
   }
   wrap.innerHTML = `
     <table style="width:100%; border-collapse:collapse; font-size:0.86rem;">
       <thead>
         <tr style="border-bottom:1px solid rgba(148,163,184,0.2); text-align:left; color:#38bdf8;">
-          <th style="padding:8px;">District</th>
+          <th style="padding:8px;">District & Tehsil/Block</th>
           <th style="padding:8px;">Officer Name</th>
           <th style="padding:8px;">User ID</th>
           <th style="padding:8px;">Status</th>
@@ -336,7 +334,10 @@ async function loadOfficers() {
       <tbody>
         ${list.map(o => `
           <tr style="border-bottom:1px solid rgba(148,163,184,0.1);">
-            <td style="padding:8px;"><strong>${o.district}</strong></td>
+            <td style="padding:8px;">
+              <strong>${o.district}</strong>
+              ${o.tehsil ? ` → <span style="color:#38bdf8; font-weight:600;">${o.tehsil}</span>` : ` <span style="color:#94a3b8; font-size:0.78rem;">(All Blocks)</span>`}
+            </td>
             <td style="padding:8px;">${o.name}</td>
             <td style="padding:8px;"><code>${o.userId}</code></td>
             <td style="padding:8px;">${o.active ? '<span style="color:#10b981;">Active</span>' : '<span style="color:#f43f5e;">Disabled</span>'}</td>
@@ -355,6 +356,7 @@ async function loadOfficers() {
 document.getElementById('createOfficerForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const district = document.getElementById('offDistrict').value;
+  const tehsil = document.getElementById('offTehsil').value.trim();
   const name = document.getElementById('offName').value.trim();
   const userId = document.getElementById('offUserId').value.trim();
   const password = document.getElementById('offPassword').value;
@@ -362,7 +364,7 @@ document.getElementById('createOfficerForm').addEventListener('submit', async (e
   const res = await fetch('/api/admin/officers', {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ district, name, userId, password })
+    body: JSON.stringify({ district, tehsil, name, userId, password })
   });
   const data = await res.json();
   if (!res.ok) return alert(data.error);
@@ -380,16 +382,21 @@ window.toggleOfficer = async function (userId) {
   loadOfficers();
 };
 
-// Fetch & Filter Issues for Admin Role
 async function fetchAdminIssues() {
   const res = await fetch('/api/issues');
   const raw = await res.json();
 
   if (adminUser.role === 'officer') {
-    allIssues = raw.filter(i =>
-      i.location.toLowerCase().includes(adminUser.district.toLowerCase()) ||
-      (i.district || '').toLowerCase() === adminUser.district.toLowerCase()
-    );
+    allIssues = raw.filter(i => {
+      const distOk =
+        i.location.toLowerCase().includes(adminUser.district.toLowerCase()) ||
+        (i.district || '').toLowerCase() === adminUser.district.toLowerCase();
+      const tehsilOk =
+        !adminUser.tehsil ||
+        i.location.toLowerCase().includes(adminUser.tehsil.toLowerCase()) ||
+        (i.tehsil || '').toLowerCase() === adminUser.tehsil.toLowerCase();
+      return distOk && tehsilOk;
+    });
   } else {
     allIssues = raw;
   }
@@ -399,7 +406,7 @@ async function fetchAdminIssues() {
 }
 
 function isOverdue(issue) {
-  return issue.status !== 'Resolved' && issue.slaDeadlineMs && Date.now() > issue.slaDeadlineMs;
+  return issue.status !== 'Resolved' && issue.status !== 'Rejected (Fake)' && issue.slaDeadlineMs && Date.now() > issue.slaDeadlineMs;
 }
 
 function getIssueCoords(issue) {
@@ -420,13 +427,14 @@ function renderAdminQueue() {
   const distF = document.getElementById('admDistrictFilter').value;
   const statF = document.getElementById('admStatusFilter').value;
 
-  document.getElementById('admTotal').textContent = allIssues.length;
-  document.getElementById('admOverdue').textContent = allIssues.filter(i => isOverdue(i) || i.priority === 'High').length;
-  document.getElementById('admPending').textContent = allIssues.filter(i => i.status !== 'Resolved').length;
-  document.getElementById('admResolved').textContent = allIssues.filter(i => i.status === 'Resolved').length;
+  const activeList = allIssues.filter(i => i.status !== 'Rejected (Fake)');
+  document.getElementById('admTotal').textContent = activeList.length;
+  document.getElementById('admOverdue').textContent = activeList.filter(i => isOverdue(i) || i.priority === 'High').length;
+  document.getElementById('admPending').textContent = activeList.filter(i => i.status !== 'Resolved').length;
+  document.getElementById('admResolved').textContent = activeList.filter(i => i.status === 'Resolved').length;
 
   const filtered = allIssues
-    .filter(i => statF === 'All' || i.status === statF)
+    .filter(i => statF === 'All' ? i.status !== 'Rejected (Fake)' : i.status === statF)
     .filter(i => distF === 'All' || i.location.toLowerCase().includes(distF.toLowerCase()))
     .filter(i => !q || i.title.toLowerCase().includes(q) || i.location.toLowerCase().includes(q) || `cp-mp-${i.id}`.includes(q))
     .sort((a, b) => {
@@ -444,13 +452,15 @@ function renderAdminQueue() {
 
   listEl.innerHTML = filtered.map(issue => {
     const overdue = isOverdue(issue);
+    const isFake = issue.status === 'Rejected (Fake)';
     const [lat, lng] = getIssueCoords(issue);
     return `
-      <div class="issue-card priority-${issue.priority.toLowerCase()}" style="${overdue ? 'border:1px solid #f43f5e;' : ''}">
+      <div class="issue-card priority-${issue.priority.toLowerCase()}" style="${overdue || isFake ? 'border:1px solid #f43f5e;' : ''}">
         <div class="issue-top">
           <span class="issue-title">
             <span class="track-id-tag">CP-MP-${issue.id}</span>${issue.title}
             ${overdue ? `<span class="overdue-badge">OVERDUE - ESCALATED</span>` : ''}
+            ${isFake ? `<span class="overdue-badge">REJECTED (FAKE)</span>` : ''}
           </span>
           <span class="badge badge-${issue.priority.toLowerCase()}">${issue.priority} (${issue.priorityScore})</span>
         </div>
@@ -459,6 +469,7 @@ function renderAdminQueue() {
           <strong>Dept:</strong> ${issue.department} &nbsp;|&nbsp;
           <strong>Location:</strong> ${issue.location} &nbsp;|&nbsp;
           <strong>Upvotes:</strong> ▲ ${issue.upvotes || 0}
+          ${issue.citizenPhone ? `&nbsp;|&nbsp; <strong>Citizen:</strong> +91 ${issue.citizenPhone}` : ''}
         </div>
 
         <p class="issue-desc">${issue.description}</p>
@@ -474,10 +485,16 @@ function renderAdminQueue() {
             <a href="https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving" target="_blank" class="nav-action-btn" style="text-decoration:none;">
               ${t.btnStartNav}
             </a>
+            ${issue.status !== 'Resolved' && !isFake ? `
+              <button type="button" class="nav-action-btn" style="border-color:#f43f5e; color:#fda4af;" onclick="rejectAsFake(${issue.id})">
+                🚫 Reject as Fake
+              </button>
+            ` : ''}
             <select class="status-select" onchange="handleAdminStatusChange(${issue.id}, this.value)">
               <option value="Pending" ${issue.status === 'Pending' ? 'selected' : ''}>Pending</option>
               <option value="In Progress" ${issue.status === 'In Progress' ? 'selected' : ''}>In Progress</option>
               <option value="Resolved" ${issue.status === 'Resolved' ? 'selected' : ''}>Resolved (Upload Proof)</option>
+              <option value="Rejected (Fake)" ${issue.status === 'Rejected (Fake)' ? 'selected' : ''}>Rejected (Fake)</option>
             </select>
           </div>
         </div>
@@ -486,38 +503,39 @@ function renderAdminQueue() {
   }).join('');
 }
 
-// Map Pins + Blue Route Line (OSRM Road Routing)
 function renderAdminMapPins() {
   if (!adminMarkersLayer) return;
   adminMarkersLayer.clearLayers();
   const t = adminTranslations[currentAdminLang];
 
-  allIssues.forEach(issue => {
-    const [lat, lng] = getIssueCoords(issue);
-    const color = issue.status === 'Resolved' ? '#10b981' : isOverdue(issue) || issue.priority === 'High' ? '#f43f5e' : '#f59e0b';
+  allIssues
+    .filter(issue => issue.status !== 'Rejected (Fake)')
+    .forEach(issue => {
+      const [lat, lng] = getIssueCoords(issue);
+      const color = issue.status === 'Resolved' ? '#10b981' : isOverdue(issue) || issue.priority === 'High' ? '#f43f5e' : '#f59e0b';
 
-    L.circleMarker([lat, lng], {
-      radius: 10,
-      fillColor: color,
-      color: '#ffffff',
-      weight: 2,
-      fillOpacity: 0.92
-    })
-      .bindPopup(`
-        <div style="color:#0f172a; font-family:sans-serif; min-width:210px;">
-          <strong>CP-MP-${issue.id}: ${issue.title}</strong><br>
-          <span>📍 ${issue.location}</span><br>
-          <span>Status: <b>${issue.status}</b></span><br><br>
-          <button onclick="drawBlueRoute(${lat}, ${lng}, 'CP-MP-${issue.id}')" style="background:#0284c7; color:#fff; border:none; padding:6px 10px; border-radius:6px; cursor:pointer; margin-right:6px;">
-            ${t.btnBlueRoute}
-          </button>
-          <a href="https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving" target="_blank" style="background:#10b981; color:#fff; padding:6px 10px; border-radius:6px; text-decoration:none; font-size:12px;">
-            🚀 Start
-          </a>
-        </div>
-      `)
-      .addTo(adminMarkersLayer);
-  });
+      L.circleMarker([lat, lng], {
+        radius: 10,
+        fillColor: color,
+        color: '#ffffff',
+        weight: 2,
+        fillOpacity: 0.92
+      })
+        .bindPopup(`
+          <div style="color:#0f172a; font-family:sans-serif; min-width:210px;">
+            <strong>CP-MP-${issue.id}: ${issue.title}</strong><br>
+            <span>📍 ${issue.location}</span><br>
+            <span>Status: <b>${issue.status}</b></span><br><br>
+            <button onclick="drawBlueRoute(${lat}, ${lng}, 'CP-MP-${issue.id}')" style="background:#0284c7; color:#fff; border:none; padding:6px 10px; border-radius:6px; cursor:pointer; margin-right:6px;">
+              ${t.btnBlueRoute}
+            </button>
+            <a href="https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving" target="_blank" style="background:#10b981; color:#fff; padding:6px 10px; border-radius:6px; text-decoration:none; font-size:12px;">
+              🚀 Start
+            </a>
+          </div>
+        `)
+        .addTo(adminMarkersLayer);
+    });
 }
 
 window.drawBlueRoute = function (destLat, destLng, label) {
@@ -581,6 +599,23 @@ document.getElementById('clearRouteBtn').addEventListener('click', () => {
   document.getElementById('routeInfoBanner').style.display = 'none';
 });
 
+window.rejectAsFake = async function (id) {
+  const reason = prompt('Is complaint ko Fake/Spam mark karne ka kaaran likhein:', 'Fake / prank complaint verified by field team');
+  if (reason === null) return;
+
+  const res = await fetch(`/api/issues/${id}/status`, {
+    method: 'PATCH',
+    headers: authHeaders(),
+    body: JSON.stringify({
+      status: 'Rejected (Fake)',
+      resolutionNote: reason.trim() || 'Rejected as fake/spam report by officer.'
+    })
+  });
+  const data = await res.json();
+  if (!res.ok) return alert(data.error);
+  fetchAdminIssues();
+};
+
 const resolveModal = document.getElementById('resolveModal');
 window.handleAdminStatusChange = async function (id, newStatus) {
   if (newStatus === 'Resolved') {
@@ -616,11 +651,11 @@ document.getElementById('resolveProofForm').addEventListener('submit', (e) => {
     const img = new Image();
     img.onload = async () => {
       const canvas = document.createElement('canvas');
-      const scale = img.width > 900 ? 900 / img.width : 1;
+      const scale = img.width > 640 ? 640 / img.width : 1;
       canvas.width = img.width * scale;
       canvas.height = img.height * scale;
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-      const compressedAfter = canvas.toDataURL('image/jpeg', 0.72);
+      const compressedAfter = canvas.toDataURL('image/jpeg', 0.6);
 
       const res = await fetch(`/api/issues/${id}/status`, {
         method: 'PATCH',
@@ -664,7 +699,7 @@ document.getElementById('adminPdfBtn').addEventListener('click', () => {
     <html><head><title>CivicPulse AI - Official Admin Report</title>
     <style>body{font-family:Arial;padding:20px;}table{width:100%;border-collapse:collapse;font-size:12px;}th,td{border:1px solid #cbd5e1;padding:8px;}th{background:#0f172a;color:#fff;}</style>
     </head><body>
-    <h2>CivicPulse AI — Official Officer Report (${adminUser.district})</h2>
+    <h2>CivicPulse AI — Official Officer Report (${adminUser.tehsil ? adminUser.tehsil + ', ' : ''}${adminUser.district})</h2>
     <p>Generated by: ${adminUser.name} | Date: ${new Date().toLocaleString('en-IN')}</p>
     <table><thead><tr><th>ID</th><th>Title</th><th>Dept</th><th>Location</th><th>Priority</th><th>Status</th></tr></thead>
     <tbody>${allIssues.map(i => `<tr><td>CP-MP-${i.id}</td><td>${i.title}</td><td>${i.department}</td><td>${i.location}</td><td>${i.priority} (${i.priorityScore})</td><td>${i.status}</td></tr>`).join('')}</tbody>

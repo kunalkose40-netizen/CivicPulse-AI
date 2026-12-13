@@ -141,7 +141,6 @@
 
   <!-- PAGE 2B: OFFICER GUIDE + AUTH GATE (SETUP / LOGIN / FORGOT PASSWORD) -->
   <div id="authGate" class="auth-overlay">
-    <!-- Top Header Bar -->
     <div class="adm-gate-top">
       <div class="brand-wrap">
         <div class="pulse-ring"><span class="pulse-dot"></span></div>
@@ -156,12 +155,11 @@
       </div>
     </div>
 
-    <!-- Top 4-Step Officer Command Center Guide -->
     <div class="adm-guide-wrap">
       <div style="text-align:center; max-width:760px; margin:0 auto;">
         <h2 style="margin-bottom:8px;" data-i18n="admGuideTitle">Department & Officer Command Center Guide</h2>
         <p style="color:#94a3b8; font-size:0.9rem; margin:0;" data-i18n="admGuideSub">
-          Authorized Madhya Pradesh municipal and district officials can manage assigned civic grievances, monitor 48-hour SLA deadlines, and upload verified resolution proofs.
+          Authorized Madhya Pradesh municipal, district, and tehsil/block officials can manage assigned civic grievances, monitor 48-hour SLA deadlines, and upload verified resolution proofs.
         </p>
       </div>
 
@@ -169,12 +167,12 @@
         <div class="adm-guide-card">
           <span class="adm-step-pill">STEP 01</span>
           <h4 style="margin:8px 0 6px 0;" data-i18n="aStep1Title">Department Sign-In</h4>
-          <p style="color:#94a3b8; font-size:0.82rem; margin:0;" data-i18n="aStep1Desc">Log in using your official Officer ID and Password assigned by the State Super Admin.</p>
+          <p style="color:#94a3b8; font-size:0.82rem; margin:0;" data-i18n="aStep1Desc">Log in using your official District or Tehsil/Block Officer ID and Password assigned by the State Super Admin.</p>
         </div>
         <div class="adm-guide-card">
           <span class="adm-step-pill">STEP 02</span>
-          <h4 style="margin:8px 0 6px 0;" data-i18n="aStep2Title">District & AI Priority Triage</h4>
-          <p style="color:#94a3b8; font-size:0.82rem; margin:0;" data-i18n="aStep2Desc">View incoming grievances filtered by your MP district, ranked by AI urgency and citizen upvotes.</p>
+          <h4 style="margin:8px 0 6px 0;" data-i18n="aStep2Title">District / Tehsil & AI Triage</h4>
+          <p style="color:#94a3b8; font-size:0.82rem; margin:0;" data-i18n="aStep2Desc">View incoming grievances filtered by your assigned MP district or tehsil/block, ranked by AI urgency.</p>
         </div>
         <div class="adm-guide-card">
           <span class="adm-step-pill">STEP 03</span>
@@ -189,7 +187,6 @@
       </div>
     </div>
 
-    <!-- 1. First-Time Super Admin Setup -->
     <div id="setupBox" class="auth-card" style="display:none;">
       <h2 style="margin-top:0;" data-i18n="setupHeading">First-Time Super Admin Setup</h2>
       <p style="color:#94a3b8; font-size:0.88rem;" data-i18n="setupSub">Koi bhi hardcoded password nahi hai. Apna State Super Admin User ID, Password aur 6-digit Recovery PIN khud set karein.</p>
@@ -204,10 +201,9 @@
       </form>
     </div>
 
-    <!-- 2. Admin / District Officer Login -->
     <div id="loginBox" class="auth-card" style="display:none;">
       <h2 style="margin-top:0;" data-i18n="loginHeading">Officer & Admin Login</h2>
-      <p style="color:#94a3b8; font-size:0.88rem;" data-i18n="loginSub">Authorized MP State Super Admin ya District Officer credentials enter karein.</p>
+      <p style="color:#94a3b8; font-size:0.88rem;" data-i18n="loginSub">Authorized MP State Super Admin, District Officer ya Tehsil/Block Officer credentials enter karein.</p>
       <form id="loginForm">
         <label data-i18n="lblUserId">User ID</label>
         <input type="text" id="loginUserId" placeholder="Enter Officer / Admin User ID" required>
@@ -221,11 +217,10 @@
       </div>
     </div>
 
-    <!-- 3. Forgot Password Recovery -->
     <div id="forgotBox" class="auth-card" style="display:none;">
       <h2 style="margin:0;" data-i18n="recHeading">Password Recovery</h2>
       <p style="color:#94a3b8; font-size:0.86rem; margin-top:8px;" data-i18n="recSub">
-        <strong>District Officer:</strong> Apne State Super Admin se naya password reset karwayein.<br><br>
+        <strong>District / Block Officer:</strong> Apne State Super Admin se naya password reset karwayein.<br><br>
         <strong>State Super Admin:</strong> Apna User ID aur 6-digit Master Recovery PIN daal kar turant password reset karein:
       </p>
       <form id="recoverForm">
@@ -262,7 +257,6 @@
       </div>
     </header>
 
-    <!-- Stats Bar -->
     <section class="stats-bar" style="margin-top:20px;">
       <div class="stat-card">
         <span class="stat-label" data-i18n="statAssigned">Assigned Issues</span>
@@ -282,25 +276,29 @@
       </div>
     </section>
 
-    <!-- Super Admin Only: District Officer Manager -->
+    <!-- Super Admin Only: District & Tehsil/Block Officer Manager -->
     <section class="section-wrap" id="officerManagerSection" style="display:none;">
       <div class="card">
         <div class="card-heading">
-          <h2 data-i18n="offMgrHeading">State Super Admin — District Officer Manager</h2>
-          <span class="ai-chip" data-i18n="offMgrBadge">Create / Reset District IDs</span>
+          <h2 data-i18n="offMgrHeading">State Super Admin — District & Tehsil/Block Officer Manager</h2>
+          <span class="ai-chip" data-i18n="offMgrBadge">Create / Reset District & Block IDs</span>
         </div>
-        <form id="createOfficerForm" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; align-items:end;">
+        <form id="createOfficerForm" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; align-items:end;">
           <div>
             <label data-i18n="lblDistrict">District (MP)</label>
             <select id="offDistrict" required></select>
           </div>
           <div>
+            <label data-i18n="lblOffTehsil">Tehsil / Block (Optional)</label>
+            <input type="text" id="offTehsil" placeholder="e.g., Athner (blank = full district)">
+          </div>
+          <div>
             <label data-i18n="lblOffName">Officer Name</label>
-            <input type="text" id="offName" placeholder="e.g., Bhopal Municipal Officer" required>
+            <input type="text" id="offName" placeholder="e.g., Athner Block Officer" required>
           </div>
           <div>
             <label data-i18n="lblOffId">Officer User ID</label>
-            <input type="text" id="offUserId" placeholder="e.g., bhopal_officer" required>
+            <input type="text" id="offUserId" placeholder="e.g., athner_officer" required>
           </div>
           <div>
             <label data-i18n="lblOffPass">Set / Reset Password</label>
@@ -312,7 +310,6 @@
       </div>
     </section>
 
-    <!-- Live Queue -->
     <main class="container" style="margin-top:20px;">
       <section class="card dashboard-section" style="grid-column: 1 / -1;">
         <div class="dashboard-header">
@@ -323,7 +320,7 @@
         </div>
 
         <div class="filter-bar">
-          <input type="text" id="admSearch" placeholder="Search ID (CP-MP-101), title, or area...">
+          <input type="text" id="admSearch" placeholder="Search ID (CP-MP-101), tehsil, title, or area...">
           <select id="admDistrictFilter">
             <option value="All">All Accessible Districts</option>
           </select>
@@ -332,6 +329,7 @@
             <option value="Pending">Pending</option>
             <option value="In Progress">In Progress</option>
             <option value="Resolved">Resolved</option>
+            <option value="Rejected (Fake)">Rejected (Fake)</option>
           </select>
         </div>
 
@@ -341,7 +339,6 @@
       </section>
     </main>
 
-    <!-- Admin Route Navigation Map -->
     <section class="section-wrap">
       <div class="card">
         <div class="section-header">
@@ -365,7 +362,6 @@
     </section>
   </div>
 
-  <!-- Resolution Photo Proof Modal -->
   <div id="resolveModal" class="modal-backdrop">
     <div class="modal-box">
       <h3 style="margin-top:0;" data-i18n="modalHeading">Upload After-Resolution Proof Photo</h3>
