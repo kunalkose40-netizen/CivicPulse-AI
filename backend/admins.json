@@ -1,0 +1,11 @@
+{
+  "superAdmin": {
+    "userId": "kunal@1234",
+    "passwordHash": "debf0aa6b915a38f11ade06a1a59bdf9194085aaa647d46eed037b01ea7b1154",
+    "recoveryPinHash": "6fa50953d7fe2fa50dfb77e248b7cfec811d849de6ddeddc6e7c6f078a847074",
+    "role": "superadmin",
+    "district": "All MP",
+    "createdAt": "2026-12-13T06:23:11.079Z"
+  },
+  "officers": []
+}

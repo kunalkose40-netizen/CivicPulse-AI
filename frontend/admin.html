@@ -1,0 +1,312 @@
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CivicPulse AI — Officer & State Admin Command Center</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23060b19'/%3E%3Cpath d='M10 34h12l6-16 8 30 6-14h12' fill='none' stroke='%2338bdf8' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="style.css">
+  <style>
+    @keyframes overdueBlink {
+      0%, 100% { opacity: 1; box-shadow: 0 0 12px rgba(244, 63, 94, 0.7); }
+      50% { opacity: 0.45; box-shadow: none; }
+    }
+    .overdue-badge {
+      background: #f43f5e;
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 6px;
+      letter-spacing: 0.4px;
+      animation: overdueBlink 1.2s infinite;
+      margin-left: 8px;
+    }
+    .auth-overlay {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 18px;
+      padding: 28px;
+      backdrop-filter: blur(16px);
+    }
+    .auth-card input, .auth-card select {
+      width: 100%;
+      padding: 11px 13px;
+      margin-top: 6px;
+      margin-bottom: 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(6, 11, 25, 0.8);
+      color: #f8fafc;
+    }
+    .link-btn {
+      background: none;
+      border: none;
+      color: #38bdf8;
+      cursor: pointer;
+      font-size: 0.85rem;
+      text-decoration: underline;
+      padding: 0;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 16px;
+    }
+    .modal-box {
+      background: #0f172a;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 16px;
+      padding: 24px;
+      width: 100%;
+      max-width: 460px;
+    }
+    .route-banner {
+      display: none;
+      background: rgba(2, 132, 199, 0.18);
+      border: 1px solid #38bdf8;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+
+  <!-- AUTH GATE (SETUP / LOGIN / FORGOT PASSWORD) -->
+  <div id="authGate" class="auth-overlay">
+    <!-- 1. First-Time Super Admin Setup -->
+    <div id="setupBox" class="auth-card" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <div class="logo">CivicPulse <span>AI</span></div>
+        <button type="button" class="nav-action-btn admin-lang-toggle" title="Switch Language">अ / A</button>
+      </div>
+      <h2 style="margin-top:0;" data-i18n="setupHeading">First-Time Super Admin Setup</h2>
+      <p style="color:#94a3b8; font-size:0.88rem;" data-i18n="setupSub">Koi bhi hardcoded password nahi hai. Apna State Super Admin User ID, Password aur 6-digit Recovery PIN khud set karein.</p>
+      <form id="setupForm">
+        <label data-i18n="lblCreateId">Create Super Admin User ID</label>
+        <input type="text" id="setupUserId" placeholder="e.g., superadmin" required>
+        <label data-i18n="lblCreatePass">Create Strong Password</label>
+        <input type="password" id="setupPassword" placeholder="Minimum 6 characters" required>
+        <label data-i18n="lblCreatePin">6-Digit Master Recovery PIN (Password bhulne par kaam aayega)</label>
+        <input type="password" id="setupPin" maxlength="6" placeholder="e.g., 987654" required>
+        <button type="submit" class="btn-primary" style="width:100%;" data-i18n="btnCreateAdmin">Create Super Admin & Continue</button>
+      </form>
+    </div>
+
+    <!-- 2. Admin / District Officer Login -->
+    <div id="loginBox" class="auth-card" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <div class="logo">CivicPulse <span>AI</span></div>
+        <button type="button" class="nav-action-btn admin-lang-toggle" title="Switch Language">अ / A</button>
+      </div>
+      <h2 style="margin-top:0;" data-i18n="loginHeading">Officer & Admin Login</h2>
+      <p style="color:#94a3b8; font-size:0.88rem;" data-i18n="loginSub">Authorized MP State Super Admin ya District Officer credentials enter karein.</p>
+      <form id="loginForm">
+        <label data-i18n="lblUserId">User ID</label>
+        <input type="text" id="loginUserId" placeholder="Enter Officer / Admin User ID" required>
+        <label data-i18n="lblPassword">Password</label>
+        <input type="password" id="loginPassword" placeholder="Enter Password" required>
+        <button type="submit" class="btn-primary" style="width:100%;" data-i18n="btnLogin">Secure Login to Command Center</button>
+      </form>
+      <div style="margin-top:14px; display:flex; justify-content:space-between; align-items:center;">
+        <button type="button" class="link-btn" id="showForgotBtn" data-i18n="linkForgot">Forgot Password?</button>
+        <span style="font-size:0.78rem; color:#64748b;" data-i18n="txtBlocked">Citizen Portal Blocked in Admin Mode</span>
+      </div>
+    </div>
+
+    <!-- 3. Forgot Password Recovery -->
+    <div id="forgotBox" class="auth-card" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <h2 style="margin:0;" data-i18n="recHeading">Password Recovery</h2>
+        <button type="button" class="nav-action-btn admin-lang-toggle" title="Switch Language">अ / A</button>
+      </div>
+      <p style="color:#94a3b8; font-size:0.86rem; margin-top:8px;" data-i18n="recSub">
+        <strong>District Officer:</strong> Apne State Super Admin se naya password reset karwayein.<br><br>
+        <strong>State Super Admin:</strong> Apna User ID aur 6-digit Master Recovery PIN daal kar turant password reset karein:
+      </p>
+      <form id="recoverForm">
+        <label data-i18n="lblSuperId">Super Admin User ID</label>
+        <input type="text" id="recUserId" required>
+        <label data-i18n="lblRecPin">6-Digit Master Recovery PIN</label>
+        <input type="password" id="recPin" maxlength="6" required>
+        <label data-i18n="lblNewPass">New Password</label>
+        <input type="password" id="recNewPass" required>
+        <button type="submit" class="btn-primary" style="width:100%;" data-i18n="btnResetPass">Reset Super Admin Password</button>
+      </form>
+      <div style="margin-top:12px;">
+        <button type="button" class="link-btn" id="backToLoginBtn" data-i18n="btnBackLogin">← Back to Login</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AUTHENTICATED ADMIN COMMAND CENTER -->
+  <div id="adminApp" style="display:none;">
+    <header class="navbar">
+      <div class="brand-wrap">
+        <div class="pulse-ring"><span class="pulse-dot"></span></div>
+        <div>
+          <div class="logo">CivicPulse <span>AI</span> <small style="font-size:0.72rem; color:#38bdf8;">ADMIN</small></div>
+          <p class="tagline" id="adminRoleTag">Officer Command Center</p>
+        </div>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <button type="button" class="nav-action-btn admin-lang-toggle" id="adminLangBtn" title="Switch Language">अ / A</button>
+        <button type="button" class="nav-action-btn export-btn" id="adminCsvBtn">📥 CSV</button>
+        <button type="button" class="nav-action-btn export-btn" id="adminPdfBtn">📄 PDF</button>
+        <button type="button" class="officer-btn active" id="adminLogoutBtn" data-i18n="btnLogout">🚪 Logout</button>
+      </div>
+    </header>
+
+    <!-- Stats Bar -->
+    <section class="stats-bar" style="margin-top:20px;">
+      <div class="stat-card">
+        <span class="stat-label" data-i18n="statAssigned">Assigned Issues</span>
+        <span class="stat-value" id="admTotal">0</span>
+      </div>
+      <div class="stat-card stat-high">
+        <span class="stat-label" data-i18n="statOverdue">SLA Overdue / High</span>
+        <span class="stat-value" id="admOverdue">0</span>
+      </div>
+      <div class="stat-card stat-pending">
+        <span class="stat-label" data-i18n="statPending">Pending / In Progress</span>
+        <span class="stat-value" id="admPending">0</span>
+      </div>
+      <div class="stat-card stat-resolved">
+        <span class="stat-label" data-i18n="statResolved">Resolved (Auto-Purge Active)</span>
+        <span class="stat-value" id="admResolved">0</span>
+      </div>
+    </section>
+
+    <!-- Super Admin Only: District Officer Manager -->
+    <section class="section-wrap" id="officerManagerSection" style="display:none;">
+      <div class="card">
+        <div class="card-heading">
+          <h2 data-i18n="offMgrHeading">State Super Admin — District Officer Manager</h2>
+          <span class="ai-chip" data-i18n="offMgrBadge">Create / Reset District IDs</span>
+        </div>
+        <form id="createOfficerForm" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; align-items:end;">
+          <div>
+            <label data-i18n="lblDistrict">District (MP)</label>
+            <select id="offDistrict" required></select>
+          </div>
+          <div>
+            <label data-i18n="lblOffName">Officer Name</label>
+            <input type="text" id="offName" placeholder="e.g., Bhopal Municipal Officer" required>
+          </div>
+          <div>
+            <label data-i18n="lblOffId">Officer User ID</label>
+            <input type="text" id="offUserId" placeholder="e.g., bhopal_officer" required>
+          </div>
+          <div>
+            <label data-i18n="lblOffPass">Set / Reset Password</label>
+            <input type="password" id="offPassword" placeholder="Enter Password" required>
+          </div>
+          <button type="submit" class="btn-primary" data-i18n="btnSaveOfficer">Save Officer ID</button>
+        </form>
+        <div id="officersTableWrap" style="margin-top:16px; overflow-x:auto;"></div>
+      </div>
+    </section>
+
+    <!-- Live Queue -->
+    <main class="container" style="margin-top:20px;">
+      <section class="card dashboard-section" style="grid-column: 1 / -1;">
+        <div class="dashboard-header">
+          <div class="queue-title">
+            <span class="queue-dot"></span>
+            <h2 data-i18n="queueHeading">Officer Action Queue (SLA Escalated on Top • Zero-Delete Accountability)</h2>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <input type="text" id="admSearch" placeholder="Search ID (CP-MP-101), title, or area...">
+          <select id="admDistrictFilter">
+            <option value="All">All Accessible Districts</option>
+          </select>
+          <select id="admStatusFilter">
+            <option value="All">All Status</option>
+            <option value="Pending">Pending</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Resolved">Resolved</option>
+          </select>
+        </div>
+
+        <div id="admIssuesList" class="issues-list">
+          <p class="empty-msg">Loading complaints...</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Admin Route Navigation Map -->
+    <section class="section-wrap">
+      <div class="card">
+        <div class="section-header">
+          <div>
+            <h2 data-i18n="mapHeading">Field Navigation & Live Issue Map</h2>
+            <p class="section-sub" data-i18n="mapSub">Kisi bhi complaint par "Show Blue Route" dabayein road-by-road blue path dekhne ke liye, ya "Start Navigation" se Google Maps kholein.</p>
+          </div>
+          <span class="ai-chip">OSRM Blue Route + GPS</span>
+        </div>
+
+        <div id="routeInfoBanner" class="route-banner">
+          <span id="routeSummaryText">Calculating route...</span>
+          <div style="display:flex; gap:8px;">
+            <a id="gmapsExternalLink" href="#" target="_blank" class="btn-primary" style="padding:6px 12px; font-size:0.82rem; text-decoration:none;" data-i18n="btnOpenGmaps">🚀 Open in Google Maps</a>
+            <button type="button" class="nav-action-btn" id="clearRouteBtn" data-i18n="btnClearRoute">✕ Clear Route</button>
+          </div>
+        </div>
+
+        <div id="adminMap" style="height:430px; border-radius:14px;"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Resolution Photo Proof Modal -->
+  <div id="resolveModal" class="modal-backdrop">
+    <div class="modal-box">
+      <h3 style="margin-top:0;" data-i18n="modalHeading">Upload After-Resolution Proof Photo</h3>
+      <p style="color:#94a3b8; font-size:0.86rem;" data-i18n="modalSub">Zero-tampering policy ke tahat complaint ko Resolved mark karne ke liye kaam poora hone ki photo upload karna zaroori hai. Iske baad AI Tracker auto-purge countdown start karega.</p>
+      <form id="resolveProofForm">
+        <input type="hidden" id="resolveIssueId">
+        <label data-i18n="lblAfterPhoto">After-Resolution Photo (Required)</label>
+        <input type="file" id="afterPhotoInput" accept="image/*" required style="margin:8px 0 12px 0;">
+        <label data-i18n="lblRemark">Officer Resolution Remark</label>
+        <input type="text" id="resolutionNoteInput" placeholder="e.g., Pothole filled and road leveled by PWD team" required style="width:100%; padding:10px; border-radius:8px; background:#060b19; color:#fff; border:1px solid #334155; margin-top:6px;">
+        <div style="display:flex; gap:10px; margin-top:16px; justify-content:flex-end;">
+          <button type="button" class="nav-action-btn" id="cancelResolveBtn" data-i18n="btnCancel">Cancel</button>
+          <button type="submit" class="btn-primary" data-i18n="btnConfirmResolve">✓ Verify & Mark Resolved</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
